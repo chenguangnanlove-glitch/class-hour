@@ -1,0 +1,25 @@
+{
+  "id": "./demo.html",
+  "name": "简课时 · 演示",
+  "short_name": "简课时 · 演示",
+  "start_url": "./demo.html",
+  "scope": "./",
+  "display": "standalone",
+  "lang": "zh-CN",
+  "theme_color": "#175541",
+  "background_color": "#f6f8f4",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
