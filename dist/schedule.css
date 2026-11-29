@@ -1,0 +1,118 @@
+/* 今日、课表、统计。沿用工作台的绿，不另起一套颜色。 */
+.btn-solid,.btn-soft,.btn-ghost,.btn-leave,.btn-danger,.btn-danger-fill,.icon-btn{min-height:44px;border-radius:999px;padding:8px 14px;font-weight:700;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn-solid,.kf button.kf-primary,.pref-sheet .pref-primary{background:#23583f;color:#fff}
+.btn-soft,.consume{background:var(--accent);color:var(--green)}
+.btn-ghost,.outline{background:var(--card);border:1px solid var(--line)}
+.btn-leave{background:var(--alert);color:var(--amber)}
+.btn-danger{background:transparent;color:var(--red);width:100%}
+.btn-danger-fill{background:#ac4237;color:#fff}
+.icon-btn{width:44px;padding:0;flex:0 0 44px}
+.block{width:100%;margin-top:8px}
+.text-btn{display:inline-flex;align-items:center;gap:4px;color:var(--green);font-weight:700;min-height:36px}
+.daynav{min-height:40px;padding:6px 10px;font-size:13px}
+.title-actions,.toolrow,.pair,.legend{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.toolrow{margin:4px 0 12px}
+.pair>*{flex:1}
+.nav-badge{position:absolute;top:4px;margin-left:18px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--amber);color:#fff;font-style:normal;font-size:10px;line-height:16px;font-weight:700}
+nav button{position:relative}
+nav button .ico{width:28px;height:28px;padding:3px;box-sizing:border-box}
+nav [aria-current] .ico{width:48px;background:var(--accent)}
+.empty-mark{width:56px;height:56px;margin:0 auto 8px;border-radius:18px;display:grid;place-items:center;background:var(--accent);color:var(--green)}
+.empty-mark .ico{width:28px;height:28px}
+.empty .btn-solid{margin-top:8px}
+.today-layout{display:grid;gap:8px}
+.daynote,.section-help,.stat-foot,.kf-info{color:var(--mute);font-size:13px;line-height:1.6}
+.section-help,.daynote{margin:0 0 8px}
+.backup-alert,.pause-note{width:100%}
+.backup-alert{margin:0 0 10px}
+.backup-alert span,.alert span{display:grid;min-width:0;text-align:left}
+.backup-alert small,.alert small{font-size:12px}
+.pause-note{display:flex;gap:8px;align-items:flex-start;background:var(--soft);border-radius:14px;padding:12px 14px;color:var(--ink);margin:0 0 10px}
+.lesson{display:grid;grid-template-columns:4.6rem minmax(0,1fr);gap:8px 12px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--green);border-radius:18px;padding:14px;margin:8px 0}
+.lesson.leave{border-left-color:var(--amber)}
+.lesson.stop{border-left-color:var(--mute)}
+.lesson.taught{border-left-color:#1e6b45}
+.lesson-when b{display:block;font-size:20px;font-variant-numeric:tabular-nums;letter-spacing:-.03em;line-height:1.2}
+.lesson-when small,.lesson-note,.who-copy p{color:var(--mute);font-size:12px}
+.lesson-who{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center}
+.who-copy{min-width:0}
+.lesson-title{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.lesson-title strong,.queue-row b,.period-card strong{font-size:16px}
+.who-copy p,.lesson-note{margin:2px 0 0;overflow-wrap:anywhere}
+.lesson-warn{display:flex;align-items:center;gap:4px;color:var(--amber);font-size:13px;font-weight:700;margin:4px 0 0}
+.lesson-actions{grid-column:1 / -1;display:flex;gap:8px}
+.lesson-actions .btn-solid,.lesson-actions .btn-leave,.lesson-actions .btn-ghost{flex:1}
+.lesson-actions .icon-btn{flex:0 0 44px}
+.pill{display:inline-flex;align-items:center;gap:3px;min-height:24px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:700;line-height:1}
+.pill .ico{width:14px;height:14px}
+.pill.come{background:var(--accent);color:var(--green)}
+.pill.taught{background:#23583f;color:#fff}
+.pill.leave{background:var(--alert);color:var(--amber)}
+.pill.stop{background:var(--soft);color:var(--mute)}
+.queue-row,.quiet-card,.period-card,.slot-panel,.statboard{background:var(--card);border:1px solid var(--line);border-radius:18px}
+.queue-row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 10px;align-items:center;padding:12px;margin:8px 0}
+.queue-row .btn-soft{grid-column:1 / -1;justify-self:start;white-space:nowrap}
+.queue-row small,.period-card p{color:var(--mute);font-size:12px;word-break:keep-all}
+.quiet-card,.period-card{padding:14px;margin:8px 0}
+.quiet-card p,.period-card p{margin:4px 0 0}
+.mini-stats{display:flex;flex-wrap:wrap;gap:6px 10px;margin:10px 0;font-size:13px;font-weight:700}
+.weekbar{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;align-items:center;margin:8px 0}
+.weekbar b{display:block;font-size:16px}
+.weekdays,.monthgrid,.monthhead{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.weekdays{position:sticky;top:0;z-index:1;background:var(--bg);padding:6px 0 8px}
+.day-tab,.monthgrid button{min-height:64px;border-radius:14px;background:var(--card);border:1px solid var(--line);display:grid;align-content:center;justify-items:center;gap:1px;font-size:12px;color:var(--mute)}
+.day-tab b,.monthgrid b{color:var(--ink);font-size:16px;font-variant-numeric:tabular-nums}
+.day-tab.is-today,.monthgrid .is-today{box-shadow:inset 0 0 0 1.5px var(--green)}
+.monthgrid .is-out{opacity:.4}
+.monthgrid button[aria-pressed=true]{background:var(--accent);color:var(--green)}
+.monthgrid button[aria-pressed=true] b{color:var(--green)}
+.monthhead{margin-top:8px;color:var(--mute);font-size:12px;text-align:center}
+.monthgrid{margin-bottom:8px}
+.monthgrid button{min-height:52px}
+.dayblock{scroll-margin-top:88px}
+.day-empty{color:var(--mute);font-size:14px;margin:4px 0 12px}
+.day-flag{display:inline-flex;align-items:center;gap:4px;color:var(--amber);font-size:12px;font-weight:700}
+.legend{margin:8px 0 12px}
+.statgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.statgrid article{background:var(--soft);border-radius:16px;padding:12px 14px}
+.statgrid span{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:13px}
+.statgrid strong{display:block;margin-top:6px;font-size:28px;letter-spacing:-.04em;font-variant-numeric:tabular-nums;line-height:1.15}
+.statgrid small{font-size:12px;font-weight:500;margin-left:3px}
+.statgrid em{display:block;margin-top:4px;color:var(--mute);font-size:11px;font-style:normal;line-height:1.4}
+.statboard{padding:14px;margin-top:12px}
+.inline-field{display:grid;gap:6px;margin:8px 0;font-size:13px;font-weight:700}
+.inline-field input,.inline-field select,.sched-sheet input,.sched-sheet select,.sched-sheet textarea,.checks{width:100%;font:inherit;font-weight:400;font-size:16px;color:inherit;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.sched-sheet{display:grid;gap:12px}
+.sched-sheet .kf-field{display:grid;gap:6px;font-size:14px;font-weight:700}
+.sched-sheet details{border:1px solid var(--line);border-radius:14px;padding:8px 12px}
+.sched-sheet summary{min-height:40px;display:flex;align-items:center;cursor:pointer;font-weight:700}
+.checkline{display:flex;align-items:flex-start;gap:8px;font-weight:700}
+.checkline input{width:20px;height:20px;margin-top:2px}
+.checks{display:flex;flex-wrap:wrap;gap:8px 12px;border:0;padding:0}
+.checks legend{font-size:14px;font-weight:700;margin-bottom:6px}
+.checks label{display:flex;align-items:center;gap:4px;font-size:14px}
+.sheet-lead{margin:0 0 8px;color:var(--mute)}
+.sheet-list .pref-row{padding-left:4px;padding-right:4px}
+.danger-row{color:var(--red)}
+.profile-slots{display:grid;gap:8px}
+.profile-slots h4{margin:4px 0}
+.copybox{min-height:140px}
+.record-who{display:flex;align-items:center;gap:10px;min-width:0}
+.record-who strong{color:var(--ink);font-size:15px}
+.record-who small{display:block}
+.slot-panel{padding:6px 8px 8px;margin-top:16px}
+.trendcard small{display:flex;justify-content:space-between}
+[data-theme=dark] .btn-solid,[data-theme=dark] .kf button.kf-primary,[data-theme=dark] .pref-sheet .pref-primary,[data-theme=dark] .pill.taught{background:#3d8f66;color:#f4fff8}
+[data-theme=dark] .lesson.taught{border-left-color:#8fceb0}
+@media(min-width:960px){
+  .today-layout{grid-template-columns:minmax(0,1.4fr) minmax(280px,.8fr);align-items:start;gap:18px}
+  .today-side{position:sticky;top:12px}
+  .day-tab{min-height:76px}
+}
+@media(max-width:600px){
+  nav button{font-size:11px;max-width:none}
+  .titleline{align-items:flex-start}
+  .lesson{padding:12px}
+  .lesson-when b{font-size:18px}
+  .statgrid strong{font-size:24px}
+}

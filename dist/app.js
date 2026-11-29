@@ -1,30 +1,137 @@
-const demo=document.body.dataset.edition === 'demo';
-const paths={home:'M3 10 12 3l9 7v10H15v-6H9v6H3Z',students:'M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2 M14 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M17 4a4 4 0 0 1 0 7 M18 15a4 4 0 0 1 3 4',records:'M5 3h14v18H5z M9 8h6 M9 12h6 M9 16h4',me:'M19 21a7 7 0 0 0-14 0 M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0',search:'M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0 M15 15l6 6',clock:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0 M12 6v6l4 2',chart:'M4 4v16h16 M8 15l4-5 3 2 5-7',wallet:'M3 6h17v14H3z M3 6l13-3v3 M15 11h6v5h-6z',bell:'M5 16h14l-2-3V9a5 5 0 0 0-10 0v4z M10 20h4',plus:'M12 5v14 M5 12h14',arrow:'m9 5 7 7-7 7',check:'m5 12 4 4L19 6'};
-function icon(k){return '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>'}
-function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function today(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
-const money=v=>Number(v).toLocaleString('zh-CN',{maximumFractionDigits:2});
-const tabs={home:'首页',students:'学生',records:'记录',me:'我的'};
-let page='home',query='',archived=false,lowOnly=false,recordMonth='',recordStudent='',statMonth=today().slice(0,7),trend=false,noticeTimer;
-function sheet(title,html){pt.textContent=title;pb.innerHTML=html;if(!panel.open)panel.showModal();panel.scrollTop=0}
-function closeSheet(){panel.close()}
-function toast(msg,label,callback){clearTimeout(noticeTimer);snack.textContent=msg;if(callback){const b=document.createElement('button');b.textContent=label;b.onclick=()=>{snack.classList.remove('show');callback()};snack.append(b)}snack.classList.add('show');noticeTimer=setTimeout(()=>snack.classList.remove('show'),callback?10000:3300)}
-function navigate(p){page=p;query='';lowOnly=false;archived=false;render();window.scrollTo(0,0)}
-function selectedStats(s){const rs=s.records.filter(r=>r.date.startsWith(statMonth)),ls=rs.filter(r=>r.type==='lesson'),ps=rs.filter(r=>r.type==='payment');return {lessons:ls.reduce((a,r)=>a+Math.round(r.units*100),0)/100,count:ls.length,active:new Set(ls.map(r=>r.sid)).size,income:ps.reduce((a,r)=>a+Math.round(r.amount*100),0)/100,payments:ps}}
-function dashboard(s){
- const t=selectedStats(s),day=s.records.filter(r=>r.type==='lesson'&&r.date===today()).reduce((a,r)=>a+Math.round(r.units*100),0)/100;
- const low=s.students.filter(a=>!a.archived&&Store.balance(s,a.id)<=s.settings.threshold);
- return '<div class="titleline"><div><div class="eyedate">'+new Intl.DateTimeFormat('zh-CN',{month:'long',day:'numeric',weekday:'long'}).format(new Date())+'</div><h1>教学工作台</h1></div><button class="outline" onclick="openStudent()">'+icon('plus')+'添加学生</button></div>'+
- '<div class="metrics"><section class="metric primary"><label>'+icon('clock')+'今日已上</label><strong>'+day+'<small>课时</small></strong><svg class="rings" viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="89" cy="95" r="34"/><circle cx="89" cy="95" r="45"/><circle cx="89" cy="95" r="56"/><circle cx="89" cy="95" r="67"/><circle cx="89" cy="95" r="78"/></g></svg></section>'+statTile('chart',(statMonth===today().slice(0,7)?'本月':'当月')+'累计',t.lessons,'课时')+statTile('wallet',(statMonth===today().slice(0,7)?'本月':'当月')+'实收',money(t.income),'元')+'</div>'+
- '<button class="trendbtn" onclick="trend=!trend;render()">'+icon('chart')+'收入趋势与统计 <span>'+ (trend?'收起':'展开')+'</span></button>'+(trend?trendView(t):'')+
- (low.length?'<button class="alert" onclick="lowOnly=!lowOnly;render();document.getElementById(\'roster\').scrollIntoView({block:\'start\'})">'+icon('bell')+'<b>'+low.length+' 位学生课时不足</b><span>'+esc(low.slice(0,2).map(a=>a.name).join('、'))+'</span>'+icon('arrow')+'</button>':'')+roster(s)
+/* 简课时外壳：今日、学生、课表、记录、我的。 */
+function esc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 }
-function statTile(k,label,value,unit){return '<section class="metric"><label>'+icon(k)+label+'</label><strong>'+value+'<small>'+unit+'</small></strong></section>'}
-function trendView(t){const days=new Date(+statMonth.slice(0,4),+statMonth.slice(-2),0).getDate(),v=Array(days).fill(0);for(const p of t.payments)v[+p.date.slice(-2)-1]+=p.amount;const max=Math.max(1,...v);return '<section class="trendcard"><label>统计月份 <input type="month" value="'+statMonth+'" onchange="if(this.value){statMonth=this.value;render()}"></label><p>上课 '+t.count+' 次　·　活跃学生 '+t.active+' 人</p><div class="bars">'+v.map((n,i)=>'<i title="'+(i+1)+'日 ¥'+money(n)+'" style="height:'+Math.max(3,n/max*100)+'%"></i>').join('')+'</div><small>1 日 <span style="float:right">'+days+' 日</span></small></section>'}
-function roster(s){return '<div class="sectionline" id="roster"><h2>'+(page==='home'?'我的学生':'学生名册')+'</h2><span>'+s.students.filter(a=>a.archived===archived).length+' 人</span></div><label class="search">'+icon('search')+'<input type="search" placeholder="搜索学生姓名" aria-label="搜索学生姓名" value="'+esc(query)+'" oninput="query=this.value;updateList()"></label>'+(page==='students'?'<div class="chips"><button onclick="archived=false;render()" aria-pressed="'+!archived+'">在学</button><button onclick="archived=true;render()" aria-pressed="'+archived+'">已归档</button></div>':'')+(lowOnly?'<button class="outline" onclick="lowOnly=false;render()">课时不足 ×</button>':'')+'<div id="list">'+studentRows(s)+'</div>'}
-function updateList(){document.getElementById('list').innerHTML=studentRows(Store.get())}
-function studentRows(s){const arr=s.students.filter(a=>a.archived===archived&&a.name.includes(query)&&(!lowOnly||Store.balance(s,a.id)<=s.settings.threshold));return arr.map(a=>{const bal=Store.balance(s,a.id),recent=s.records.filter(r=>r.sid===a.id&&r.type==='lesson').map(r=>r.date).sort().pop();return '<div class="student"><button class="identity" onclick="openProfile(\''+a.id+'\')"><span class="avatar tone'+(a.name.codePointAt(0)%4)+'">'+esc(Array.from(a.name)[0])+'</span><span class="person"><b>'+esc(a.name)+'</b><small>'+esc(a.subject||'未填科目')+' · '+(recent?recent.slice(5).replace('-','/')+' 上课':'暂无上课记录')+'</small></span></button><div class="bal '+(bal<=0?'red':bal<=s.settings.threshold?'amber':'')+'"><b>'+bal+'</b><small>剩余课时</small></div>'+(!a.archived?'<button class="consume" onclick="openEntry(\''+a.id+'\',\'lesson\')">消课</button>':'')+'</div>'}).join('')||'<div class="empty">'+icon('students')+'<b>'+(query?'没有找到这位学生':lowOnly?'没有课时不足的学生':archived?'暂无归档学生':'添加第一位学生')+'</b>'+(!query&&!lowOnly&&!archived?'<p>建好学生档案，下课后就能在这里消课。</p><button class="consume" onclick="openStudent()">添加学生</button>':'')+'</div>'}
-function historyPage(s){const rs=s.records.filter(r=>(!recordMonth||r.date.startsWith(recordMonth))&&(!recordStudent||r.sid===recordStudent)).reverse().sort((a,b)=>b.date.localeCompare(a.date));let last='';return '<h1>课时与缴费记录</h1><div class="filters"><select aria-label="筛选学生" onchange="recordStudent=this.value;render()"><option value="">全部学生</option>'+s.students.map(a=>'<option value="'+a.id+'" '+(recordStudent===a.id?'selected':'')+'>'+esc(a.name)+'</option>').join('')+'</select><input aria-label="筛选月份" type="month" value="'+recordMonth+'" onchange="recordMonth=this.value;render()"></div>'+rs.map(r=>{let h=r.date===last?'':'<h3>'+r.date+'</h3>';last=r.date;let a=s.students.find(a=>a.id===r.sid);return h+'<button class="record" onclick="openEntry(\''+r.sid+'\',\''+r.type+'\',\''+r.id+'\')"><span>'+esc(a.name)+'<small>'+esc(r.note||(r.type==='lesson'?'上课记录':'缴费续课'))+'</small></span><b>'+(r.type==='lesson'?'−'+r.units+' 课时':'¥'+money(r.amount)+' · +'+Number((r.units+r.gift).toFixed(2))+' 课时')+'</b></button>'}).join('')+(!rs.length?'<p class="empty">暂无符合条件的记录</p>':'')}
-function render(){const s=Store.get();document.documentElement.dataset.theme=s.settings.theme;mode.textContent=demo?'演示课本':'个人课本';nav.innerHTML=Object.entries(tabs).map(([k,v])=>'<button '+(k===page?'aria-current="page"':'')+' onclick="navigate(\''+k+'\')">'+icon(k)+'<span>'+v+'</span></button>').join('');app.innerHTML=page==='home'?dashboard(s):page==='students'?'<div class="titleline"><h1>学生管理</h1><button class="outline" onclick="openStudent()">'+icon('plus')+'添加学生</button></div>'+roster(s):page==='records'?historyPage(s):settingsPage()}
-Store.init(demo).then(render).catch(e=>app.textContent='无法打开课本：'+e.message);window.addEventListener('ledgerchange',render);
-if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>toast('离线资源未准备好，请联网重试'));
+function today() {
+  const date = new Date();
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+}
+function money(value) {
+  return Number(value).toLocaleString('zh-CN', { maximumFractionDigits: 2 });
+}
+const tabs = { today: '今日', students: '学生', timetable: '课表', records: '记录', me: '我的' };
+let page = 'today';
+let query = '';
+let archived = false;
+let lowOnly = false;
+let recordMonth = '';
+let recordStudent = '';
+let noticeTimer;
+
+function sheet(title, html) {
+  pt.textContent = title;
+  pb.innerHTML = html;
+  if (!panel.open) panel.showModal();
+  panel.scrollTop = 0;
+  const field = pb.querySelector('input, select, textarea');
+  if (field) field.focus();
+}
+function closeSheet() { if (panel.open) panel.close(); }
+function toast(message, label, callback) {
+  clearTimeout(noticeTimer);
+  snack.textContent = message;
+  if (callback) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.onclick = () => { snack.classList.remove('show'); callback(); };
+    snack.append(button);
+  }
+  snack.classList.add('show');
+  noticeTimer = setTimeout(() => snack.classList.remove('show'), callback ? 10000 : 3300);
+}
+function navigate(next) {
+  closeSheet();
+  page = next;
+  query = '';
+  lowOnly = false;
+  archived = false;
+  if (next === 'today') Sched.focusToday();
+  render();
+  window.scrollTo(0, 0);
+}
+function goTimetable(mode) {
+  closeSheet();
+  page = 'timetable';
+  if (mode) Sched.setMode(mode);
+  render();
+  window.scrollTo(0, 0);
+}
+function showLowStudents() {
+  closeSheet();
+  page = 'students';
+  lowOnly = true;
+  archived = false;
+  query = '';
+  render();
+  window.scrollTo(0, 0);
+}
+function balanceWord(balance, threshold) {
+  if (balance < 0) return { cls: 'red', text: '已欠课时' };
+  if (balance === 0) return { cls: 'red', text: '没有剩余' };
+  if (balance <= threshold) return { cls: 'amber', text: '课时不多' };
+  return { cls: '', text: '剩余课时' };
+}
+function studentsPage(state) {
+  return '<div class="titleline"><div><div class="eyedate">在读与归档</div><h1>学生</h1></div><button type="button" class="outline" onclick="openStudent()">' + icon('plus') + '添加学生</button></div>' + roster(state);
+}
+function roster(state) {
+  const count = state.students.filter(student => student.archived === archived).length;
+  return '<div class="sectionline" id="roster"><h2>' + (archived ? '已归档' : '在读学生') + '</h2><span>' + count + ' 人</span></div>' +
+    '<label class="search">' + icon('search') + '<input type="search" placeholder="搜索学生姓名" aria-label="搜索学生姓名" value="' + esc(query) + '" oninput="query=this.value;updateList()"></label>' +
+    '<div class="chips"><button type="button" onclick="archived=false;render()" aria-pressed="' + !archived + '">在学</button><button type="button" onclick="archived=true;lowOnly=false;render()" aria-pressed="' + archived + '">已归档</button></div>' +
+    (lowOnly ? '<button type="button" class="outline" onclick="lowOnly=false;render()">只看课时不足 · 取消</button>' : '') +
+    '<div id="list">' + studentRows(state) + '</div>';
+}
+function updateList() {
+  const list = document.getElementById('list');
+  if (list) list.innerHTML = studentRows(Store.get());
+}
+function studentRows(state) {
+  const rows = state.students.filter(student => student.archived === archived && student.name.includes(query) && (!lowOnly || Store.balance(state, student.id) <= state.settings.threshold));
+  if (!rows.length) {
+    const title = query ? '没有找到这位学生' : lowOnly ? '没有课时不足的学生' : archived ? '没有归档的学生' : '还没有学生';
+    const help = !query && !lowOnly && !archived ? '<p>先记下姓名和已经剩下的课时。之后每天在「今日」点已上或请假。</p><button type="button" class="btn-solid" onclick="openStudent()">添加第一位学生</button>' : '';
+    return '<div class="empty"><span class="empty-mark">' + icon('students') + '</span><b>' + title + '</b>' + help + '</div>';
+  }
+  return rows.map(student => {
+    const balance = Store.balance(state, student.id);
+    const word = balanceWord(balance, state.settings.threshold);
+    const recent = state.records.filter(record => record.sid === student.id && record.type === 'lesson' && record.reason !== 'leave').map(record => record.date).sort().pop();
+    const tone = (student.name.codePointAt(0) || 0) % 4;
+    return '<div class="student"><button type="button" class="identity" onclick="openProfile(\'' + student.id + '\')"><span class="avatar tone' + tone + '">' + esc(Array.from(student.name)[0]) + '</span><span class="person"><b>' + esc(student.name) + '</b><small>' + esc(student.subject || '未填科目') + ' · ' + (recent ? recent.slice(5).replace('-', '/') + ' 上课' : '暂无上课记录') + '</small></span></button><div class="bal ' + word.cls + '"><b>' + money(balance) + '</b><small>' + word.text + '</small></div>' + (!student.archived ? '<button type="button" class="consume" onclick="openEntry(\'' + student.id + '\',\'lesson\')">消课</button>' : '') + '</div>';
+  }).join('');
+}
+function historyPage(state) {
+  const rows = state.records.filter(record => (!recordMonth || record.date.startsWith(recordMonth)) && (!recordStudent || record.sid === recordStudent)).slice().sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+  let last = '';
+  const body = rows.map(record => {
+    const heading = record.date === last ? '' : '<h3>' + record.date + '</h3>';
+    last = record.date;
+    const student = state.students.find(item => item.id === record.sid);
+    const leave = record.type === 'lesson' && record.reason === 'leave';
+    const label = record.type === 'payment' ? '缴费续课' : leave ? '当日请假扣课' : '上课记录';
+    const value = record.type === 'lesson' ? '−' + money(record.units) + ' 课时' : '¥' + money(record.amount) + ' · +' + money(record.units + record.gift) + ' 课时';
+    return heading + '<button type="button" class="record" onclick="openEntry(\'' + record.sid + '\',\'' + record.type + '\',\'' + record.id + '\')"><span class="record-who">' + icon(leave ? 'leave' : record.type === 'payment' ? 'wallet' : 'taught') + '<span><strong>' + esc(student ? student.name : '未知学生') + '</strong><small>' + label + (record.note ? ' · ' + esc(record.note) : '') + '</small></span></span><b>' + value + '</b></button>';
+  }).join('');
+  return '<div class="titleline"><div><div class="eyedate">上课与缴费</div><h1>记录</h1></div></div><div class="filters"><select aria-label="筛选学生" onchange="recordStudent=this.value;render()"><option value="">全部学生</option>' + state.students.map(student => '<option value="' + student.id + '" ' + (recordStudent === student.id ? 'selected' : '') + '>' + esc(student.name) + '</option>').join('') + '</select><input aria-label="筛选月份" type="month" value="' + recordMonth + '" onchange="recordMonth=this.value;render()"></div>' + (body || '<div class="empty"><span class="empty-mark">' + icon('records') + '</span><b>没有符合条件的记录</b><p>在今日点「已上」，或在学生页点「消课」「缴费续课」。</p></div>');
+}
+function render() {
+  const state = Store.get();
+  if (!state) return;
+  document.documentElement.dataset.theme = state.settings.theme;
+  const theme = document.querySelector('meta[name="theme-color"]');
+  if (theme) theme.content = state.settings.theme === 'dark' ? '#131b16' : '#20553e';
+  mode.textContent = document.body.dataset.edition === 'demo' ? '演示课本' : '个人课本';
+  const waiting = Engine.unmarked(state, today(), 45).length;
+  nav.innerHTML = Object.entries(tabs).map(([key, label]) => {
+    const badge = key === 'today' && waiting ? '<i class="nav-badge">' + (waiting > 9 ? '9+' : waiting) + '</i>' : '';
+    const described = key === 'today' && waiting ? ' aria-label="今日，' + waiting + ' 节待登记"' : '';
+    return '<button type="button"' + described + (key === page ? ' aria-current="page"' : '') + ' onclick="navigate(\'' + key + '\')">' + icon(key) + '<span>' + label + badge + '</span></button>';
+  }).join('');
+  app.innerHTML = page === 'today' ? Sched.todayHtml(state) : page === 'students' ? studentsPage(state) : page === 'timetable' ? Sched.timetableHtml(state) : page === 'records' ? historyPage(state) : settingsPage();
+}
+
+Store.init(document.body.dataset.edition === 'demo').then(render).catch(error => { app.textContent = '无法打开课本：' + error.message; });
+window.addEventListener('ledgerchange', render);
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => toast('离线资源未准备好，请联网打开一次'));
