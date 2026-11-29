@@ -43,3 +43,11 @@
 }
 .pref-actions { display: flex; gap: 10px; }
 .pref-actions button { flex: 1; min-height: 44px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); font: inherit; cursor: pointer; }
+
+.pref-account { display: grid; gap: 12px; padding: 8px 16px 16px; }
+.pref-account p { margin: 0; color: var(--mute); font-size: 13px; line-height: 1.55; }
+.pref-account .auth-email { color: var(--ink); font-weight: 650; word-break: break-all; }
+.pref-account .auth-code { letter-spacing: 0.28em; text-align: center; }
+.pref-account .pref-primary { background: var(--accent); color: #fff; border-color: transparent; }
+[data-theme="dark"] .pref-account .pref-primary { color: #12151c; }
+.pref-account .pref-actions button:disabled { opacity: 0.55; cursor: not-allowed; }

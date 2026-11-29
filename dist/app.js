@@ -187,6 +187,11 @@ function noticeCount(state) {
   return count;
 }
 
-Store.init(document.body.dataset.edition === 'demo').then(render).catch(error => { app.textContent = '无法打开课本：' + error.message; });
+Store.init(document.body.dataset.edition === 'demo').then(async () => {
+  if (document.body.dataset.edition !== 'demo' && window.Auth) {
+    try { await Auth.refresh(); } catch (_) {}
+  }
+  render();
+}).catch(error => { app.textContent = '无法打开课本：' + error.message; });
 window.addEventListener('ledgerchange', render);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => toast('离线资源未准备好，请联网打开一次'));
