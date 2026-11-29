@@ -15,12 +15,27 @@
     const current = state || Store.get();
     return current.students.length > 0 && (!current.settings.backup || Date.now() - Date.parse(current.settings.backup) >= 30 * 86400000);
   }
+  function accountPanel() {
+    if (demo) return '';
+    const email = window.Auth && Auth.session && Auth.session.email;
+    let body;
+    if (email) {
+      body = '<div class="pref-account"><p>已登录：<span class="auth-email">' + esc(email) + '</span></p><p>这台设备会保持登录。课时账本仍只保存在这台设备上，还不会自动同步到其他设备。</p><div class="pref-actions"><button type="button" class="btn-ghost" onclick="Prefs.logout()">退出登录</button></div></div>';
+    } else {
+      body = '<div class="pref-account"><p>用邮箱收取 6 位验证码登录，不用记密码。登录后，这台设备会记住你。云端同步还没做，课时账本仍只保存在这台设备上。</p>' +
+        '<label>邮箱<input type="email" id="auth-email" name="auth-email" autocomplete="email" inputmode="email" placeholder="name@example.com"></label>' +
+        '<div class="pref-actions"><button type="button" class="pref-primary" id="auth-send" onclick="Prefs.sendCode()">获取验证码</button></div>' +
+        '<label>验证码<input type="text" id="auth-code" name="auth-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" class="auth-code" placeholder="6 位数字"></label>' +
+        '<div class="pref-actions"><button type="button" class="pref-primary" id="auth-login" onclick="Prefs.login()">登录</button></div></div>';
+    }
+    return '<section class="pref-panel" id="account-panel"><div class="pref-heading"><h2>账号</h2></div>' + body + '</section>';
+  }
   function settingsPage() {
     const state = Store.get();
     const dark = state.settings.theme === 'dark';
     const leave = state.settings.sameDayConsumes ? '当天请假扣课时' : '当天请假不扣课时';
     const notices = (typeof noticeCount === 'function' ? noticeCount(state) : 0);
-    return '<div class="prefs"><section class="pref-panel"><div class="pref-heading"><h2>日常</h2></div>' +
+    return '<div class="prefs">' + accountPanel() + '<section class="pref-panel"><div class="pref-heading"><h2>日常</h2></div>' +
       row('bell', '通知', notices ? notices + ' 项待处理' : '没有待处理', 'openInbox()') +
       row('guide', '使用说明', '固定课、请假、备份和假期', 'openGuide()') +
       '</section><section class="pref-panel" id="backup-panel"><div class="pref-heading"><h2>数据与备份</h2></div>' +
@@ -239,11 +254,51 @@
       render();
     } catch (error) { toast(error.message || '保存失败'); }
   }
+
+  async function sendCode() {
+    const input = document.getElementById('auth-email');
+    const button = document.getElementById('auth-send');
+    const email = input && input.value.trim();
+    if (!email) { toast('请先填写邮箱'); return; }
+    if (button) button.disabled = true;
+    try {
+      await Auth.sendCode(email);
+      toast('验证码已发送，请查看邮箱');
+      const code = document.getElementById('auth-code');
+      if (code) code.focus();
+    } catch (error) {
+      toast(error.message || '验证码发送失败');
+      if (button) button.disabled = false;
+      return;
+    }
+    if (button) setTimeout(() => { button.disabled = false; }, 60000);
+  }
+  async function login() {
+    const email = (document.getElementById('auth-email') || {}).value || '';
+    const code = (document.getElementById('auth-code') || {}).value || '';
+    const button = document.getElementById('auth-login');
+    if (button) button.disabled = true;
+    try {
+      await Auth.login(email, code);
+      render();
+      toast('已登录');
+    } catch (error) {
+      if (button) button.disabled = false;
+      toast(error.message || '登录失败');
+    }
+  }
+  async function logout() {
+    try {
+      await Auth.logout();
+      render();
+      toast('已退出登录');
+    } catch (error) { toast(error.message || '退出失败'); }
+  }
   function install() {
     sheet('添加到手机桌面', '<div class="pref-sheet"><p>安卓用 Chrome 的「添加到主屏幕」。电脑用地址栏旁的安装。请一直用同一个网址。</p><button type="button" class="pref-primary" onclick="closeSheet()">知道了</button></div>');
   }
   window.settingsPage = settingsPage;
   window.guidePage = guidePage;
   window.backupReminderDue = backupReminderDue;
-  window.Prefs = { backup, askBackup, pick, read, confirmRestore, cancel, restore, csv, threshold, saveThreshold, leave, saveLeave, theme, install };
+  window.Prefs = { backup, askBackup, pick, read, confirmRestore, cancel, restore, csv, threshold, saveThreshold, leave, saveLeave, theme, install, sendCode, login, logout };
 })();
