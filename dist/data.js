@@ -61,6 +61,7 @@
       return state;
     });
     if (channel) channel.postMessage('refresh');
+    window.dispatchEvent(new Event('localledgerwrite'));
     return next;
   }
 

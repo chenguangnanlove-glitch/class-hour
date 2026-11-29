@@ -1,4 +1,4 @@
-/* 简课时外壳：今日、学生、课表、记录、我的。 */
+/* 简课时外壳：今日、学生、课表、记录、我的（及管理员控制台）。 */
 function esc(value) {
   return String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 }
@@ -53,7 +53,7 @@ function hideToast() {
   document.body.classList.remove('has-toast');
 }
 function rememberBack() {
-  if (page !== 'inbox' && page !== 'guide') backTo = page;
+  if (page !== 'inbox' && page !== 'guide' && page !== 'admin') backTo = page;
 }
 function openInbox() {
   closeSheet();
@@ -69,6 +69,13 @@ function openGuide() {
   render();
   window.scrollTo(0, 0);
 }
+function openAdmin() {
+  closeSheet();
+  rememberBack();
+  page = 'admin';
+  render();
+  window.scrollTo(0, 0);
+}
 function showBackupConfirm() {
   closeSheet();
   page = 'me';
@@ -78,7 +85,7 @@ function showBackupConfirm() {
 }
 function goBack() {
   closeSheet();
-  page = backTo === 'inbox' || backTo === 'guide' ? 'today' : backTo;
+  page = backTo === 'inbox' || backTo === 'guide' || backTo === 'admin' ? 'today' : backTo;
   render();
   window.scrollTo(0, 0);
 }
@@ -168,7 +175,8 @@ function render() {
   document.documentElement.dataset.theme = state.settings.theme;
   const theme = document.querySelector('meta[name="theme-color"]');
   if (theme) theme.content = state.settings.theme === 'dark' ? '#101318' : '#f4f6f8';
-  mode.textContent = document.body.dataset.edition === 'demo' ? '演示课本' : '个人课本';
+  const cloudUser = typeof Cloud !== 'undefined' ? Cloud.getState().user : null;
+  mode.textContent = document.body.dataset.edition === 'demo' ? '演示课本' : cloudUser ? '云端同步' : '个人课本';
   const bell = document.getElementById('bell');
   if (bell) {
     const count = noticeCount(state);
@@ -176,7 +184,22 @@ function render() {
     bell.setAttribute('aria-label', count ? '通知，' + count + ' 项' : '通知');
   }
   nav.innerHTML = Object.entries(tabs).map(([key, label]) => '<button type="button"' + (key === page ? ' aria-current="page"' : '') + ' onclick="navigate(\'' + key + '\')">' + icon(key) + '<span>' + label + '</span></button>').join('');
-  app.innerHTML = page === 'today' ? Sched.todayHtml(state) : page === 'students' ? studentsPage(state) : page === 'timetable' ? Sched.timetableHtml(state) : page === 'records' ? historyPage(state) : page === 'inbox' ? Sched.inboxHtml(state) : page === 'guide' ? guidePage() : settingsPage();
+  app.innerHTML =
+    page === 'today'
+      ? Sched.todayHtml(state)
+      : page === 'students'
+      ? studentsPage(state)
+      : page === 'timetable'
+      ? Sched.timetableHtml(state)
+      : page === 'records'
+      ? historyPage(state)
+      : page === 'inbox'
+      ? Sched.inboxHtml(state)
+      : page === 'guide'
+      ? guidePage()
+      : page === 'admin' && typeof Cloud !== 'undefined'
+      ? Cloud.adminPageHtml()
+      : settingsPage();
 }
 function noticeCount(state) {
   let count = 0;
@@ -187,6 +210,11 @@ function noticeCount(state) {
   return count;
 }
 
-Store.init(document.body.dataset.edition === 'demo').then(render).catch(error => { app.textContent = '无法打开课本：' + error.message; });
+Store.init(document.body.dataset.edition === 'demo')
+  .then(() => {
+    render();
+    if (typeof Cloud !== 'undefined') Cloud.init();
+  })
+  .catch(error => { app.textContent = '无法打开课本：' + error.message; });
 window.addEventListener('ledgerchange', render);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => toast('离线资源未准备好，请联网打开一次'));

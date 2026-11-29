@@ -1,0 +1,11 @@
+{
+  "name": "jiankeshi",
+  "version": "7.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler pages dev dist",
+    "deploy": "wrangler pages deploy dist --project-name=class-hour-8a1",
+    "db:init": "wrangler d1 execute jiankeshi-db --remote --file=./schema.sql"
+  }
+}

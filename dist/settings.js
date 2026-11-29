@@ -20,7 +20,8 @@
     const dark = state.settings.theme === 'dark';
     const leave = state.settings.sameDayConsumes ? '当天请假扣课时' : '当天请假不扣课时';
     const notices = (typeof noticeCount === 'function' ? noticeCount(state) : 0);
-    return '<div class="prefs"><section class="pref-panel"><div class="pref-heading"><h2>日常</h2></div>' +
+    const cloudHtml = typeof Cloud !== 'undefined' ? Cloud.settingsSectionHtml(row) : '';
+    return '<div class="prefs">' + cloudHtml + '<section class="pref-panel"><div class="pref-heading"><h2>日常</h2></div>' +
       row('bell', '通知', notices ? notices + ' 项待处理' : '没有待处理', 'openInbox()') +
       row('guide', '使用说明', '固定课、请假、备份和假期', 'openGuide()') +
       '</section><section class="pref-panel" id="backup-panel"><div class="pref-heading"><h2>数据与备份</h2></div>' +

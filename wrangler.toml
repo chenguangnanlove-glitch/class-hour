@@ -1,0 +1,19 @@
+name = "class-hour"
+compatibility_date = "2024-11-01"
+pages_build_output_dir = "dist"
+
+# 1. 在 Cloudflare 控制台或命令行创建 D1 数据库：
+#    wrangler d1 create jiankeshi-db
+# 2. 把生成的 database_id 填到下面，并执行建表：
+#    wrangler d1 execute jiankeshi-db --remote --file=./schema.sql
+[[d1_databases]]
+binding = "DB"
+database_name = "jiankeshi-db"
+database_id = "9d4b2963-b0ae-4656-865a-1dd54c3bdddc"
+
+# 环境变量请在 Cloudflare Pages 项目的 Settings -> Variables and Secrets 中配置：
+# - RESEND_API_KEY   : 你的 Resend API Key (以 re_ 开头，建议存为 Secret)
+# - RESEND_FROM      : 发件人，例如 简课时 <noreply@你的域名.com>（测试期可用 onboarding@resend.dev）
+# - ADMIN_EMAILS     : 管理员邮箱，多个用英文逗号隔开，例如 teacher@example.com
+# - SESSION_SECRET   : 任意 32 位以上随机字符串（建议存为 Secret）
+# - DEFAULT_REGISTRATION_MODE : 可选，默认 open（公开注册），也可填 invite_only（仅邀请码可注册）
