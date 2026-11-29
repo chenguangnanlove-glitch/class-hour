@@ -6,6 +6,11 @@ pages_build_output_dir = "dist"
 #    wrangler d1 create jiankeshi-db
 # 2. 把生成的 database_id 填到下面，并执行建表：
 #    wrangler d1 execute jiankeshi-db --remote --file=./schema.sql
+# 明文变量必须写在这里：Pages 每次 Git 构建都会用本文件覆盖仪表盘上的
+# plain_text 变量。放在仪表盘的明文变量会在下次构建时被清空（secret 不受影响）。
+[vars]
+RESEND_FROM = "简课时 <onboarding@resend.dev>"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "jiankeshi-db"
