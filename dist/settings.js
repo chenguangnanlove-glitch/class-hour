@@ -19,21 +19,39 @@
     const state = Store.get();
     const dark = state.settings.theme === 'dark';
     const leave = state.settings.sameDayConsumes ? '当天请假扣课时' : '当天请假不扣课时';
-    return '<div class="prefs"><section class="pref-panel"><div class="pref-heading"><h2>数据与备份</h2>' +
-      (backupReminderDue(state) ? '<span class="pref-badge">建议备份</span>' : '') + '</div>' +
-      row('backup', '备份全部数据', '最近备份：' + esc(lastBackup(state.settings.backup)), 'Prefs.backup()') +
+    const notices = (typeof noticeCount === 'function' ? noticeCount(state) : 0);
+    return '<div class="prefs"><section class="pref-panel"><div class="pref-heading"><h2>日常</h2></div>' +
+      row('bell', '通知', notices ? notices + ' 项待处理' : '没有待处理', 'openInbox()') +
+      row('guide', '使用说明', '固定课、请假、备份和假期', 'openGuide()') +
+      '</section><section class="pref-panel" id="backup-panel"><div class="pref-heading"><h2>数据与备份</h2></div>' +
+      row('backup', '备份全部数据', '最近备份：' + esc(lastBackup(state.settings.backup)), 'Prefs.askBackup()') +
       row('restore', '从备份恢复', '可恢复现在的备份，也可恢复旧版 JSON', 'Prefs.pick()') +
-      row('table', '导出 CSV 表格', '学生、流水、固定课和课次，供表格查看', 'Prefs.csv()') +
+      row('table', '导出 CSV 表格', '学生、流水、固定课和课次', 'Prefs.csv()') +
       '<input type="file" accept=".json,application/json" id="pref-file" hidden onchange="Prefs.read(this)"></section>' +
       '<section class="pref-panel"><div class="pref-heading"><h2>上课规则</h2></div>' +
       row('leave', '请假与时间重叠', leave + ' · 每课时 ' + state.settings.minutesPerUnit + ' 分钟', 'Prefs.leave()') +
-      row('period', '学期与假期', '寒假暑假可暂停每周固定课', 'goTimetable(\'period\')') +
-      row('threshold', '课时不足提醒', '剩余 ' + esc(state.settings.threshold) + ' 课时及以下时提醒', 'Prefs.threshold()') +
+      row('period', '学期与假期', state.periods.length ? state.periods.length + ' 个时段' : '还没有时段', 'goTimetable(\'period\')') +
+      row('threshold', '课时不足提醒', '剩余 ' + esc(state.settings.threshold) + ' 课时及以下', 'Prefs.threshold()') +
       '</section><section class="pref-panel"><div class="pref-heading"><h2>这台设备</h2></div>' +
       row('moon', '深色模式', dark ? '已开启' : '已关闭', 'Prefs.theme()', '<span aria-hidden="true" class="pref-switch ' + (dark ? 'on' : '') + '"><i></i></span>') +
-      row('phone', '添加到手机桌面', '安装方式、离线使用和覆盖更新', 'Prefs.install()') +
-      '</section><p class="pref-foot">学生、课表、请假和缴费都只在当前浏览器里。清除网站数据、卸载或换设备会丢失，请定期把 JSON 备份存到自己的网盘或电脑。覆盖更新网页文件不会清空这本账。</p></div>';
+      row('phone', '添加到手机桌面', '用原来的网址安装', 'Prefs.install()') +
+      '</section></div>';
   }
+  function guidePage() {
+    const sections = [
+      ['每周固定课', '在课表里给每位学生设一次星期和时间。之后每个对应的星期都会出现。改期、请假和停课只动这一节，不改以后的固定时间。'],
+      ['已上', '在今日点「已上」，才会写入上课记录并扣课时。撤销后，余额和这节课都会回去。'],
+      ['请假', '还没到上课那天的请假：不扣课时，进入待补。当天请假，以及补记已经过去的请假：按「我的 → 请假与时间重叠」里的开关，默认扣课时、不进待补。老师取消：不扣课时，进入待补。假期停课：不扣课时，也不进待补。'],
+      ['待补', '需要另排的请假在通知里。排上补课后，这一条就销掉。删掉还没上的补课，待补会回来。'],
+      ['待登记', '已经过去、还没点已上或请假的课，出现在今日顶部，标题就是「待登记」。这个数字不是今天要上的课。'],
+      ['学期和假期', '在课表的「时段」里添加日期。学期不暂停，每周固定课照常。寒假、暑假可以暂停每周固定课。假期如果仍要上课，用批量排课或复制一周，这是另外加的单次课。'],
+      ['备份', '学生、课表和缴费只在这台浏览器里。换浏览器、换网址或清除网站数据会丢掉。在「我的」里导出 JSON，存到自己的网盘或电脑。覆盖更新网页不会清空这本账。正式课本和演示课本是分开的两本账。'],
+      ['余额和实收', '余额 = 初始课时 − 上课和扣课的请假 + 购买课时 + 赠送课时。实收只算缴费记录里的金额，不是单价乘课时。']
+    ];
+    return '<div class="subhead"><button type="button" class="text-btn" onclick="goBack()">' + icon('chevron-left') + '返回</button><h1>使用说明</h1></div><div class="guide">' +
+      sections.map(([title, text]) => '<section><h2>' + title + '</h2><p>' + text + '</p></section>').join('') + '</div>';
+  }
+  function askBackup() { showBackupConfirm(); }
 
   function download(content, mime, filename) {
     const url = URL.createObjectURL(new Blob([content], { type: mime }));
@@ -179,7 +197,7 @@
     } catch (error) { button.disabled = false; toast(error.message || '恢复失败'); }
   }
   function threshold() {
-    sheet('课时不足提醒', '<form class="pref-sheet" onsubmit="Prefs.saveThreshold(event)"><label>提醒阈值（课时）<input id="pref-threshold" required type="number" min="0" max="10000" step="0.01" inputmode="decimal" value="' + esc(Store.get().settings.threshold) + '"></label><p>余额大于 0 且低于或等于阈值时，学生列表用橙色并写明「课时不多」。余额为 0 或欠课时用红色，并写明「没有剩余」或「已欠课时」。</p><button class="pref-primary">保存提醒设置</button></form>');
+    sheet('课时不足提醒', '<form class="pref-sheet" onsubmit="Prefs.saveThreshold(event)"><label>提醒阈值（课时）<input id="pref-threshold" name="threshold" required type="number" min="0" max="10000" step="0.01" inputmode="decimal" value="' + esc(Store.get().settings.threshold) + '"></label><button class="pref-primary">保存提醒设置</button></form>');
   }
   async function saveThreshold(event) {
     event.preventDefault();
@@ -197,7 +215,7 @@
   function leave() {
     const settings = Store.get().settings;
     const options = [30, 40, 45, 50, 60, 90, 120].map(minutes => '<option value="' + minutes + '"' + (minutes === settings.minutesPerUnit ? ' selected' : '') + '>' + minutes + ' 分钟</option>').join('');
-    sheet('请假与时间重叠', '<form class="pref-sheet" onsubmit="Prefs.saveLeave(event)"><label class="checkline"><input id="pref-sameday" type="checkbox"' + (settings.sameDayConsumes ? ' checked' : '') + '> 当天请假仍扣除课时</label><p>上课日还没到的请假：不扣课时，并进入待补。当天请假，以及补记已经过去的请假：按上面这个开关。老师取消不扣课时，并进入待补。假期停课不扣课时，也不进入待补。</p><label>每课时时长<select id="pref-minutes">' + options + '</select></label><p>只用这个时长判断两节课是否重叠，不改变扣掉的课时数。</p><button class="pref-primary">保存规则</button></form>');
+    sheet('请假与时间重叠', '<form class="pref-sheet" onsubmit="Prefs.saveLeave(event)"><label class="checkline"><input id="pref-sameday" name="same-day" type="checkbox"' + (settings.sameDayConsumes ? ' checked' : '') + '> 当天请假仍扣除课时</label><label>每课时时长<select id="pref-minutes" name="minutes">' + options + '</select></label><button class="pref-primary">保存规则</button></form>');
   }
   async function saveLeave(event) {
     event.preventDefault();
@@ -222,9 +240,10 @@
     } catch (error) { toast(error.message || '保存失败'); }
   }
   function install() {
-    sheet('添加到手机桌面', '<div class="pref-sheet"><h3>安卓手机</h3><p>用 Chrome 打开本页，在浏览器菜单里选择「添加到主屏幕」或「安装应用」。</p><h3>电脑</h3><p>用 Chrome 或 Edge 打开本页，地址栏右侧可以安装。请一直用同一个网址。</p><h3>覆盖更新</h3><p>用新文件覆盖服务器上的旧文件即可。不要清除网站数据。更新后如果画面还是旧的，关掉页面再打开一次。</p><h3>数据是空的</h3><p>多半是换了网址、换了浏览器，或清过网站数据。用原来那台浏览器里导出的 JSON 备份恢复。演示课本和正式课本是两本账。</p><button type="button" class="pref-primary" onclick="closeSheet()">知道了</button></div>');
+    sheet('添加到手机桌面', '<div class="pref-sheet"><p>安卓用 Chrome 的「添加到主屏幕」。电脑用地址栏旁的安装。请一直用同一个网址。</p><button type="button" class="pref-primary" onclick="closeSheet()">知道了</button></div>');
   }
   window.settingsPage = settingsPage;
+  window.guidePage = guidePage;
   window.backupReminderDue = backupReminderDue;
-  window.Prefs = { backup, pick, read, confirmRestore, cancel, restore, csv, threshold, saveThreshold, leave, saveLeave, theme, install };
+  window.Prefs = { backup, askBackup, pick, read, confirmRestore, cancel, restore, csv, threshold, saveThreshold, leave, saveLeave, theme, install };
 })();

@@ -119,7 +119,11 @@
       <div class="kf-info">单节课 ¥${format(student.price)} · 初始 ${format(student.initial)} 课时${student.contact ? `<br>联系方式　${esc(student.contact)}` : ''}${student.note ? `<br>备注　${esc(student.note)}` : ''}</div>
       ${Sched.profileHtml(id)}
       <h4>全部记录 <small>${history.length}</small></h4>
-      ${history.length ? history.map((record, index) => `<button type="button" class="kf-row" data-row="${index}"><span><strong>${recordTitle(record)}</strong><small>${esc(record.date)}${record.note ? ' · ' + esc(record.note) : ''}</small></span><span>${record.type === 'lesson' ? '−' + format(record.units) + ' 课时' : '¥' + format(record.amount)}${record.type === 'payment' ? `<small>购 ${format(record.units)} · 赠 ${format(record.gift)} 课时</small>` : ''}</span></button>`).join('') : '<p class="kf-info">还没有上课或缴费记录。</p>'}
+      ${history.length ? history.map((record, index) => {
+        const note = (record.note || '').trim();
+        const repeated = !note || note === '当日请假（扣课时）' || note === '当日请假扣课' || (record.reason === 'leave' && note.includes('当日请假'));
+        return `<button type="button" class="kf-row" data-row="${index}"><span><strong>${recordTitle(record)}</strong><small>${esc(record.date)}${repeated ? '' : ' · ' + esc(note)}</small></span><span>${record.type === 'lesson' ? '−' + format(record.units) + ' 课时' : '¥' + format(record.amount)}${record.type === 'payment' ? `<small>购 ${format(record.units)} · 赠 ${format(record.gift)} 课时</small>` : ''}</span></button>`;
+      }).join('') : '<p class="kf-info">还没有上课或缴费记录。</p>'}
     </section>`);
     const profile = document.getElementById('kf-profile');
     profile.querySelector('[data-edit]').onclick = () => openStudent(id);

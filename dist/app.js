@@ -11,6 +11,7 @@ function money(value) {
 }
 const tabs = { today: '今日', students: '学生', timetable: '课表', records: '记录', me: '我的' };
 let page = 'today';
+let backTo = 'today';
 let query = '';
 let archived = false;
 let lowOnly = false;
@@ -27,18 +28,59 @@ function sheet(title, html) {
   if (field) field.focus();
 }
 function closeSheet() { if (panel.open) panel.close(); }
-function toast(message, label, callback) {
+function toast(message, label, callback, kind) {
   clearTimeout(noticeTimer);
-  snack.textContent = message;
+  const tone = kind || (callback ? 'undo' : /失败|无法|没有保存|未完成|有误|请重试/.test(message) ? 'error' : 'ok');
+  snack.className = tone;
+  snack.replaceChildren();
+  const text = document.createElement('span');
+  text.textContent = message;
+  snack.append(text);
   if (callback) {
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = label;
-    button.onclick = () => { snack.classList.remove('show'); callback(); };
+    button.onclick = () => { hideToast(); callback(); };
     snack.append(button);
   }
+  document.body.classList.add('has-toast');
   snack.classList.add('show');
-  noticeTimer = setTimeout(() => snack.classList.remove('show'), callback ? 10000 : 3300);
+  noticeTimer = setTimeout(hideToast, callback ? 8000 : 2600);
+}
+function hideToast() {
+  clearTimeout(noticeTimer);
+  snack.classList.remove('show');
+  document.body.classList.remove('has-toast');
+}
+function rememberBack() {
+  if (page !== 'inbox' && page !== 'guide') backTo = page;
+}
+function openInbox() {
+  closeSheet();
+  rememberBack();
+  page = 'inbox';
+  render();
+  window.scrollTo(0, 0);
+}
+function openGuide() {
+  closeSheet();
+  rememberBack();
+  page = 'guide';
+  render();
+  window.scrollTo(0, 0);
+}
+function showBackupConfirm() {
+  closeSheet();
+  page = 'me';
+  render();
+  window.scrollTo(0, 0);
+  sheet('导出备份？', '<div class="pref-sheet"><p>将下载一份 JSON。请保存到相册、网盘或电脑。点「导出」才会开始下载。</p><div class="pref-actions"><button type="button" onclick="closeSheet()">取消</button><button type="button" class="pref-primary" onclick="closeSheet();Prefs.backup()">导出</button></div></div>');
+}
+function goBack() {
+  closeSheet();
+  page = backTo === 'inbox' || backTo === 'guide' ? 'today' : backTo;
+  render();
+  window.scrollTo(0, 0);
 }
 function navigate(next) {
   closeSheet();
@@ -78,7 +120,7 @@ function studentsPage(state) {
 function roster(state) {
   const count = state.students.filter(student => student.archived === archived).length;
   return '<div class="sectionline" id="roster"><h2>' + (archived ? '已归档' : '在读学生') + '</h2><span>' + count + ' 人</span></div>' +
-    '<label class="search">' + icon('search') + '<input type="search" placeholder="搜索学生姓名" aria-label="搜索学生姓名" value="' + esc(query) + '" oninput="query=this.value;updateList()"></label>' +
+    '<label class="search" for="student-search">' + icon('search') + '<input id="student-search" name="student-search" type="search" placeholder="搜索学生姓名" aria-label="搜索学生姓名" value="' + esc(query) + '" oninput="query=this.value;updateList()"></label>' +
     '<div class="chips"><button type="button" onclick="archived=false;render()" aria-pressed="' + !archived + '">在学</button><button type="button" onclick="archived=true;lowOnly=false;render()" aria-pressed="' + archived + '">已归档</button></div>' +
     (lowOnly ? '<button type="button" class="outline" onclick="lowOnly=false;render()">只看课时不足 · 取消</button>' : '') +
     '<div id="list">' + studentRows(state) + '</div>';
@@ -91,7 +133,7 @@ function studentRows(state) {
   const rows = state.students.filter(student => student.archived === archived && student.name.includes(query) && (!lowOnly || Store.balance(state, student.id) <= state.settings.threshold));
   if (!rows.length) {
     const title = query ? '没有找到这位学生' : lowOnly ? '没有课时不足的学生' : archived ? '没有归档的学生' : '还没有学生';
-    const help = !query && !lowOnly && !archived ? '<p>先记下姓名和已经剩下的课时。之后每天在「今日」点已上或请假。</p><button type="button" class="btn-solid" onclick="openStudent()">添加第一位学生</button>' : '';
+    const help = !query && !lowOnly && !archived ? '<p>先记下姓名和剩下的课时。</p><button type="button" class="btn-solid" onclick="openStudent()">添加第一位学生</button>' : '';
     return '<div class="empty"><span class="empty-mark">' + icon('students') + '</span><b>' + title + '</b>' + help + '</div>';
   }
   return rows.map(student => {
@@ -111,25 +153,38 @@ function historyPage(state) {
     const student = state.students.find(item => item.id === record.sid);
     const leave = record.type === 'lesson' && record.reason === 'leave';
     const label = record.type === 'payment' ? '缴费续课' : leave ? '当日请假扣课' : '上课记录';
+    const note = (record.note || '').trim();
+    const repeated = !note || note === label || note === '当日请假（扣课时）' || note === '当日请假扣课' || (leave && /当日请假/.test(note));
     const value = record.type === 'lesson' ? '−' + money(record.units) + ' 课时' : '¥' + money(record.amount) + ' · +' + money(record.units + record.gift) + ' 课时';
-    return heading + '<button type="button" class="record" onclick="openEntry(\'' + record.sid + '\',\'' + record.type + '\',\'' + record.id + '\')"><span class="record-who">' + icon(leave ? 'leave' : record.type === 'payment' ? 'wallet' : 'taught') + '<span><strong>' + esc(student ? student.name : '未知学生') + '</strong><small>' + label + (record.note ? ' · ' + esc(record.note) : '') + '</small></span></span><b>' + value + '</b></button>';
+    return heading + '<button type="button" class="record" onclick="openEntry(\'' + record.sid + '\',\'' + record.type + '\',\'' + record.id + '\')"><span class="record-who">' + icon(leave ? 'leave' : record.type === 'payment' ? 'wallet' : 'taught') + '<span><strong>' + esc(student ? student.name : '未知学生') + '</strong><small>' + label + (repeated ? '' : ' · ' + esc(note)) + '</small></span></span><b>' + value + '</b></button>';
   }).join('');
-  return '<div class="titleline"><div><div class="eyedate">上课与缴费</div><h1>记录</h1></div></div><div class="filters"><select aria-label="筛选学生" onchange="recordStudent=this.value;render()"><option value="">全部学生</option>' + state.students.map(student => '<option value="' + student.id + '" ' + (recordStudent === student.id ? 'selected' : '') + '>' + esc(student.name) + '</option>').join('') + '</select><input aria-label="筛选月份" type="month" value="' + recordMonth + '" onchange="recordMonth=this.value;render()"></div>' + (body || '<div class="empty"><span class="empty-mark">' + icon('records') + '</span><b>没有符合条件的记录</b><p>在今日点「已上」，或在学生页点「消课」「缴费续课」。</p></div>');
+  const months = Array.from(new Set(state.records.map(record => record.date.slice(0, 7)))).sort().reverse();
+  const monthFilter = '<select id="record-month" name="record-month" aria-label="筛选月份" onchange="recordMonth=this.value;render()"><option value="">全部月份</option>' + months.map(month => '<option value="' + month + '"' + (recordMonth === month ? ' selected' : '') + '>' + month.slice(0, 4) + '年' + Number(month.slice(5)) + '月</option>').join('') + '</select>';
+  return '<div class="titleline"><div><div class="eyedate">上课与缴费</div><h1>记录</h1></div></div>' + Sched.statsHtml(state) + '<div class="filters"><select id="record-student" name="record-student" aria-label="筛选学生" onchange="recordStudent=this.value;render()"><option value="">全部学生</option>' + state.students.map(student => '<option value="' + student.id + '" ' + (recordStudent === student.id ? 'selected' : '') + '>' + esc(student.name) + '</option>').join('') + '</select>' + monthFilter + '</div>' + (body || '<div class="empty"><span class="empty-mark">' + icon('records') + '</span><b>没有符合条件的记录</b><p>还没有上课或缴费。</p><button type="button" class="btn-solid" onclick="openGuide()">查看说明</button></div>');
 }
 function render() {
   const state = Store.get();
   if (!state) return;
   document.documentElement.dataset.theme = state.settings.theme;
   const theme = document.querySelector('meta[name="theme-color"]');
-  if (theme) theme.content = state.settings.theme === 'dark' ? '#131b16' : '#20553e';
+  if (theme) theme.content = state.settings.theme === 'dark' ? '#101318' : '#f4f6f8';
   mode.textContent = document.body.dataset.edition === 'demo' ? '演示课本' : '个人课本';
-  const waiting = Engine.unmarked(state, today(), 45).length;
-  nav.innerHTML = Object.entries(tabs).map(([key, label]) => {
-    const badge = key === 'today' && waiting ? '<i class="nav-badge">' + (waiting > 9 ? '9+' : waiting) + '</i>' : '';
-    const described = key === 'today' && waiting ? ' aria-label="今日，' + waiting + ' 节待登记"' : '';
-    return '<button type="button"' + described + (key === page ? ' aria-current="page"' : '') + ' onclick="navigate(\'' + key + '\')">' + icon(key) + '<span>' + label + badge + '</span></button>';
-  }).join('');
-  app.innerHTML = page === 'today' ? Sched.todayHtml(state) : page === 'students' ? studentsPage(state) : page === 'timetable' ? Sched.timetableHtml(state) : page === 'records' ? historyPage(state) : settingsPage();
+  const bell = document.getElementById('bell');
+  if (bell) {
+    const count = noticeCount(state);
+    bell.innerHTML = icon('bell') + (count ? '<i class="bell-count">' + (count > 9 ? '9+' : count) + '</i>' : '');
+    bell.setAttribute('aria-label', count ? '通知，' + count + ' 项' : '通知');
+  }
+  nav.innerHTML = Object.entries(tabs).map(([key, label]) => '<button type="button"' + (key === page ? ' aria-current="page"' : '') + ' onclick="navigate(\'' + key + '\')">' + icon(key) + '<span>' + label + '</span></button>').join('');
+  app.innerHTML = page === 'today' ? Sched.todayHtml(state) : page === 'students' ? studentsPage(state) : page === 'timetable' ? Sched.timetableHtml(state) : page === 'records' ? historyPage(state) : page === 'inbox' ? Sched.inboxHtml(state) : page === 'guide' ? guidePage() : settingsPage();
+}
+function noticeCount(state) {
+  let count = 0;
+  if (Engine.unmarked(state, today(), 45).length) count += 1;
+  if (Engine.makeupQueue(state).length) count += 1;
+  if (state.students.some(student => !student.archived && Store.balance(state, student.id) <= state.settings.threshold)) count += 1;
+  if (backupReminderDue(state)) count += 1;
+  return count;
 }
 
 Store.init(document.body.dataset.edition === 'demo').then(render).catch(error => { app.textContent = '无法打开课本：' + error.message; });

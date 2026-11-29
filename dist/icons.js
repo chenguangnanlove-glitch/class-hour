@@ -33,7 +33,8 @@
     period: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3.2v3.2M16 3.2v3.2"/><path d="M8 13.5h3.2M8 17h6"/>',
     user: '<circle cx="12" cy="8" r="3.2"/><path d="M5.2 19.5a6.8 6.8 0 0 1 13.6 0"/>',
     check: '<path d="m5 12.5 4.2 4.2L19 7.2"/>',
-    home: '<rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M8 3v3M16 3v3M3 9.5h18"/><path d="m8.5 15 2.2 2.2 4.3-4.4"/>'
+    home: '<rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M8 3v3M16 3v3M3 9.5h18"/><path d="m8.5 15 2.2 2.2 4.3-4.4"/>',
+    guide: '<path d="M6.5 4.5h8.2A3.3 3.3 0 0 1 18 7.8V19.5H8.4A2.4 2.4 0 0 0 6 17.1z"/><path d="M6.5 4.5v12.6"/><path d="M9.2 8.2h5.6M9.2 11.6h5.6"/>'
   };
   paths.threshold = paths.bell;
   paths.chevron = paths.arrow;

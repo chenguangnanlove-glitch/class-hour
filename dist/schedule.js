@@ -70,12 +70,12 @@
     const meta = statusOf(item, state);
     const minutes = state.settings.minutesPerUnit;
     const note = item.note || item.lessonNote || '';
-    const charged = item.charged != null && Number(item.charged) !== Number(item.units) ? ' · 账本已扣 ' + money(item.charged) + ' 课时' : '';
+    const charged = item.charged != null && Number(item.charged) !== Number(item.units) ? '<span class="meta-keep">已扣 ' + money(item.charged) + ' 课时</span>' : '';
     const conflict = item.conflict ? '<p class="lesson-warn">' + icon('alert') + '时间重叠</p>' : '';
     let actions = '';
     if (item.status === 'planned') {
       actions = '<button type="button" class="btn-solid" data-act="taught" data-key="' + key + '">已上</button>' +
-        '<button type="button" class="btn-leave" data-act="leave" data-key="' + key + '">请假</button>' +
+        '<button type="button" class="btn-ghost" data-act="leave" data-key="' + key + '">请假</button>' +
         '<button type="button" class="btn-ghost icon-btn" data-act="more" data-key="' + key + '" aria-label="更多操作，' + esc(item.studentName) + ' ' + item.time + '">' + icon('more') + '</button>';
     } else if (item.status === 'taught') {
       actions = '<button type="button" class="btn-ghost" data-act="clear" data-key="' + key + '">撤销登记</button><button type="button" class="btn-ghost" data-act="open-student" data-sid="' + item.sid + '">学生</button>';
@@ -87,7 +87,7 @@
     } else {
       actions = '<button type="button" class="btn-ghost" data-act="clear" data-key="' + key + '">恢复这节课</button>';
     }
-    return '<article class="lesson ' + meta.tone + '"><div class="lesson-when"><b>' + item.time + '</b><small>至 ' + endText(item, minutes) + '</small></div><div class="lesson-who">' + avatar(item.studentName) + '<div class="who-copy"><div class="lesson-title"><strong>' + esc(item.studentName) + '</strong><span class="pill ' + meta.tone + '">' + icon(statusIcon(meta)) + '<span>' + esc(meta.label) + '</span></span></div><p>' + esc(item.subject || '未填科目') + ' · 剩余 ' + money(item.balance) + ' 课时 · 本节 ' + money(item.units) + ' 课时' + charged + '</p>' + (note ? '<p class="lesson-note">' + esc(note) + '</p>' : '') + conflict + '</div></div><div class="lesson-actions">' + actions + '</div></article>';
+    return '<article class="lesson ' + meta.tone + '"><div class="lesson-when"><b>' + item.time + '</b><small>至 ' + endText(item, minutes) + '</small></div><div class="lesson-who">' + avatar(item.studentName) + '<div class="who-copy"><div class="lesson-title"><strong>' + esc(item.studentName) + '</strong><span class="pill ' + meta.tone + '">' + icon(statusIcon(meta)) + '<span>' + esc(meta.label) + '</span></span></div><p class="lesson-meta"><span class="meta-subject">' + esc(item.subject || '未填科目') + '</span><span class="meta-keep">剩余 ' + money(item.balance) + '</span><span class="meta-keep">本节 ' + money(item.units) + ' 课时</span>' + charged + '</p>' + (note ? '<p class="lesson-note">' + esc(note) + '</p>' : '') + conflict + '</div></div><div class="lesson-actions">' + actions + '</div></article>';
   }
 
   function metrics(state, date) {
@@ -101,7 +101,7 @@
   function pauseBanner(state, date) {
     const info = Engine.pauseInfo(state, date);
     if (!info.pausing.length) return '';
-    return '<p class="pause-note">' + icon('holiday') + '「' + esc(info.pausing.map(period => period.name).join('、')) + '」期间，每周固定课已暂停。这里只显示单次课、补课，以及专门绑在该时段上的固定课。</p>';
+    return '<p class="pause-note">' + icon('holiday') + esc(info.pausing.map(period => period.name).join('、')) + ' · 每周固定课已暂停</p>';
   }
   function backupBanner(state) {
     if (!backupReminderDue(state)) return '';
@@ -137,7 +137,7 @@
     }).join('');
     let extra = '';
     if (statRange === 'period' && !state.periods.length) {
-      return '<section class="statboard"><div class="sectionline"><h2>课时与实收</h2></div><div class="chips" role="tablist" aria-label="统计范围">' + chips + '</div><div class="empty"><span class="empty-mark">' + icon('period') + '</span><b>还没有学期或假期</b><p>今日、本周、本月现在就能看。要把寒暑假和上课的学期分开，再添加时段。</p><button type="button" class="btn-solid" data-act="open-period">添加时段</button></div></section>';
+      return '<section class="statboard"><div class="sectionline"><h2>课时与实收</h2></div><div class="chips" role="tablist" aria-label="统计范围">' + chips + '</div><div class="empty"><span class="empty-mark">' + icon('period') + '</span><b>还没有时段</b><p>先看今日、本周或本月。</p><button type="button" class="btn-solid" data-act="open-period">添加时段</button></div></section>';
     }
     if (statRange === 'period') {
       extra = '<label class="inline-field">选择时段<select data-act="pick-period" aria-label="选择时段" onchange="Sched.pickPeriod(this.value)">' + state.periods.map(period => '<option value="' + period.id + '"' + (period.id === (statPeriodId || state.periods[0].id) ? ' selected' : '') + '>' + esc(period.name) + '</option>').join('') + '</select></label>';
@@ -147,10 +147,12 @@
     }
     const range = currentRange(state);
     const stat = Engine.stats(state, range.from, range.to);
-    const chart = statRange === 'month' ? '<div class="trendcard"><p>上课 ' + stat.lessonCount + ' 次 · 活跃学生 ' + stat.active + ' 人</p><div class="bars">' + bars(stat) + '</div><small><span>' + Number(range.from.slice(8)) + ' 日</span><span>' + Number(range.to.slice(8)) + ' 日</span></small></div>' : '<p class="stat-foot">上课 ' + stat.lessonCount + ' 次 · 活跃学生 ' + stat.active + ' 人</p>';
-    const leaveNote = stat.leaveUnits ? '<p class="stat-foot">另有当日请假扣课 ' + money(stat.leaveUnits) + ' 课时，已从余额扣除，不计入已上。</p>' : '';
-    return '<section class="statboard"><div class="sectionline"><h2>课时与实收</h2><span>' + esc(range.label) + '</span></div><div class="chips" role="tablist" aria-label="统计范围">' + chips + '</div>' + extra +
-      '<div class="statgrid"><article><span>' + icon('repeat') + '计划</span><strong>' + money(stat.planned) + '<small>课时</small></strong></article><article><span>' + icon('taught') + '已上</span><strong>' + money(stat.taught) + '<small>课时</small></strong></article><article><span>' + icon('leave') + '请假</span><strong>' + stat.leaveCount + '<small>次</small></strong></article><article><span>' + icon('wallet') + '实收</span><strong>' + money(stat.income) + '<small>元</small></strong><em>按缴费记录，不是单价乘课时</em></article></div>' + leaveNote + chart + '</section>';
+    const blank = !stat.planned && !stat.taught && !stat.leaveCount && !stat.income && !stat.lessonCount;
+    const numbers = blank
+      ? '<p class="daynote">这段没有课时或实收。</p>'
+      : '<div class="statgrid"><article><span>' + icon('repeat') + '计划</span><strong>' + money(stat.planned) + '<small>课时</small></strong></article><article><span>' + icon('taught') + '已上</span><strong>' + money(stat.taught) + '<small>课时</small></strong></article><article><span>' + icon('leave') + '请假</span><strong>' + stat.leaveCount + '<small>次</small></strong></article><article><span>' + icon('wallet') + '实收</span><strong>' + money(stat.income) + '<small>元</small></strong></article></div>';
+    const chart = !blank && statRange === 'month' ? '<div class="trendcard"><p>上课 ' + stat.lessonCount + ' 次 · 活跃学生 ' + stat.active + ' 人</p><div class="bars">' + bars(stat) + '</div><small><span>' + Number(range.from.slice(8)) + ' 日</span><span>' + Number(range.to.slice(8)) + ' 日</span></small></div>' : (!blank ? '<p class="stat-foot">上课 ' + stat.lessonCount + ' 次 · 活跃学生 ' + stat.active + ' 人</p>' : '');
+    return '<section class="statboard"><div class="sectionline"><h2>课时与实收</h2><span>' + esc(range.label) + '</span></div><div class="chips" role="tablist" aria-label="统计范围">' + chips + '</div>' + extra + numbers + chart + '</section>';
   }
   function bars(stat) {
     const dates = Engine.daysInRange(stat.from, stat.to);
@@ -170,20 +172,23 @@
     const isToday = date === today();
     const items = Engine.generateDay(state, date);
     const coming = items.filter(item => item.status !== 'rescheduled');
-    const summary = coming.length
-      ? '<p class="daynote">' + coming.length + ' 节安排 · ' + items.filter(item => item.status === 'planned').length + ' 节将到 · ' + items.filter(item => item.status.startsWith('leave')).length + ' 节请假 · ' + items.filter(item => item.status === 'taught').length + ' 节已上</p>'
+    const paused = Engine.pauseInfo(state, date).pausing.length > 0;
+    const missed = Engine.unmarked(state, today(), 45).filter(item => item.date !== date).slice().reverse();
+    const missedHtml = missed.length
+      ? '<section class="pending-block"><div class="sectionline"><h2>待登记</h2><span class="count-pill">' + missed.length + ' 节过去的课</span></div>' + missed.slice(0, 6).map(item => lessonCard(state, item)).join('') + (missed.length > 6 ? '<button type="button" class="text-btn" onclick="openInbox()">其余在通知里</button>' : '') + '</section>'
       : '';
+    const emptyLine = paused ? '这天的每周固定课已暂停。' : (state.schedules.length ? '这一天没有排课。' : '还没有每周固定课。');
+    const emptyAction = state.schedules.length
+      ? '<button type="button" class="btn-solid" onclick="openGuide()">查看说明</button>'
+      : '<button type="button" class="btn-solid" data-act="goto-slots">设置每周固定课</button>';
     const list = coming.length
       ? items.map(item => lessonCard(state, item)).join('')
-      : '<div class="empty"><span class="empty-mark">' + icon('timetable') + '</span><b>' + (isToday ? '今天没有课' : '这一天没有课') + '</b><p>' + (state.schedules.length ? '固定课会在每周对应的星期出现。如果这天处在暂停的假期里，需要另外排单次课。' : '学生和余额都还在。给每位学生设一次每周的时间，以后不用再重排整周。') + '</p><button type="button" class="btn-solid" data-act="goto-slots">设置每周固定课</button></div>';
-    const missed = Engine.unmarked(state, today(), 45).filter(item => item.date !== date);
-    const missedShown = missed.slice(-12).reverse();
-    const missedHtml = missed.length ? '<div class="sectionline"><h2>待登记</h2><span>' + missed.length + ' 节</span></div><p class="section-help">这些课的日期已经过去，还没有点已上或请假。</p>' + missedShown.map(item => lessonCard(state, item)).join('') + (missed.length > missedShown.length ? '<p class="section-help">还有 ' + (missed.length - missedShown.length) + ' 节更早的，打开课表可以按日期补记。</p>' : '') : '';
-    const queue = Engine.makeupQueue(state);
-    const queueHtml = queue.length ? '<div class="sectionline"><h2>待补</h2><span>' + queue.length + ' 节</span></div>' + queue.map(queueRow).join('') : '<div class="quiet-card"><b>没有待补的课</b><p>提前请假，以及不扣课时的当天请假，会出现在这里。</p></div>';
-    return '<div class="today-layout"><div class="today-main"><div class="titleline"><div><div class="eyedate">' + longDate(date) + '</div><h1>' + (isToday ? '今天' : monthDay(date)) + '</h1></div><div class="title-actions"><button type="button" class="btn-ghost daynav" data-act="shift-day" data-delta="-1" aria-label="前一天">' + icon('chevron-left') + '<span>前一天</span></button>' + (isToday ? '' : '<button type="button" class="btn-ghost daynav" data-act="focus-today">回到今天</button>') + '<button type="button" class="btn-ghost daynav" data-act="shift-day" data-delta="1" aria-label="后一天"><span>后一天</span>' + icon('arrow') + '</button></div></div>' +
-      backupBanner(state) + lowBanner(state) + pauseBanner(state, date) + metrics(state, date) + summary +
-      '<div class="sectionline"><h2>' + (isToday ? '今天的课' : '这一天的课') + '</h2><button type="button" class="text-btn" data-act="copy-day" data-date="' + date + '">' + icon('copy') + '复制安排</button></div>' + list + missedHtml + '</div><aside class="today-side">' + queueHtml + statsPanel(state) + '</aside></div>';
+      : '<div class="empty"><span class="empty-mark">' + icon('timetable') + '</span><b>' + (isToday ? '今天没有课' : '这一天没有课') + '</b><p>' + emptyLine + '</p>' + emptyAction + '</div>';
+    const copy = coming.length ? '<button type="button" class="text-btn" data-act="copy-day" data-date="' + date + '">' + icon('copy') + '复制</button>' : '';
+    const todayTitle = missed.length && coming.length ? '<div class="sectionline"><h2>' + (isToday ? '今天的课' : '这一天的课') + '</h2>' + copy + '</div>' : '';
+    return '<div class="today-main"><div class="titleline"><div><div class="eyedate">' + longDate(date) + '</div><h1>' + (isToday ? '今天' : monthDay(date)) + '</h1></div><div class="title-actions"><button type="button" class="btn-ghost daynav" data-act="shift-day" data-delta="-1" aria-label="前一天">' + icon('chevron-left') + '<span>前一天</span></button>' + (isToday ? '' : '<button type="button" class="btn-ghost daynav" data-act="focus-today">今天</button>') + '<button type="button" class="btn-ghost daynav" data-act="shift-day" data-delta="1" aria-label="后一天"><span>后一天</span>' + icon('arrow') + '</button></div></div>' +
+      (missed.length ? '' : (coming.length ? '<div class="summary-row"><span></span>' + copy + '</div>' : '')) +
+      pauseBanner(state, date) + missedHtml + todayTitle + list + '</div>';
   }
   function queueRow(item) {
     const key = remember(item);
@@ -214,10 +219,10 @@
       const isToday = date === today();
       rail += '<button type="button" class="day-tab' + (isToday ? ' is-today' : '') + '" data-act="jump-day" data-date="' + date + '" aria-label="' + longDate(date) + '"><small>' + (isToday ? '今' : Engine.weekdayName(Engine.weekday(date)).slice(1)) + '</small><b>' + Number(date.slice(8)) + '</b><small>' + (dayHint(summary) || '—') + '</small></button>';
       const conflict = items.some(item => item.conflict) ? '<span class="day-flag">' + icon('alert') + '时间重叠</span>' : '';
-      const body = items.length ? items.map(item => lessonCard(state, item)).join('') : '<p class="day-empty">' + (Engine.pauseInfo(state, date).pausing.length ? '没有单次课。每周固定课这天暂停了。' : '没有课') + '</p>';
+      const body = items.length ? items.map(item => lessonCard(state, item)).join('') : '<p class="day-empty">' + (Engine.pauseInfo(state, date).pausing.length ? '固定课已暂停' : '没有课') + '</p>';
       blocks += '<section class="dayblock" id="day-' + date + '"><div class="sectionline"><h2>' + (isToday ? '今天 · ' : '') + Engine.weekdayName(Engine.weekday(date)) + ' ' + monthDay(date) + '</h2>' + conflict + '</div>' + body + '</section>';
     }
-    const pause = names.size ? '<p class="pause-note">' + icon('holiday') + '这一周有日子落在' + Array.from(names).map(name => '「' + esc(name) + '」').join('') + '，那些日子的每周固定课已暂停。</p>' : '';
+    const pause = names.size ? '<p class="pause-note">' + icon('holiday') + esc(Array.from(names).join('、')) + ' · 这几日的每周固定课已暂停</p>' : '';
     return '<div class="weekbar"><button type="button" class="btn-ghost icon-btn" data-act="shift-week" data-delta="-1" aria-label="上一周">' + icon('chevron-left') + '</button><div><b>' + monthDay(monday) + ' – ' + monthDay(sunday) + '</b><button type="button" class="text-btn" data-act="this-week">回到本周</button></div><button type="button" class="btn-ghost icon-btn" data-act="shift-week" data-delta="1" aria-label="下一周">' + icon('arrow') + '</button></div>' + pause + '<div class="weekdays" role="tablist" aria-label="本周日期">' + rail + '</div>' + blocks + slotList(state);
   }
   function monthHtml(state) {
@@ -235,20 +240,19 @@
     return '<div class="weekbar"><button type="button" class="btn-ghost icon-btn" data-act="shift-month" data-delta="-1" aria-label="上个月">' + icon('chevron-left') + '</button><div><b>' + Number(monthCursor.slice(0, 4)) + '年' + Number(monthCursor.slice(5)) + '月</b></div><button type="button" class="btn-ghost icon-btn" data-act="shift-month" data-delta="1" aria-label="下个月">' + icon('arrow') + '</button></div><div class="monthhead">' + head + '</div><div class="monthgrid">' + grid + '</div><p class="legend"><span class="pill come">' + icon('clock') + '<span>将到或待登记</span></span><span class="pill taught">' + icon('taught') + '<span>已上</span></span><span class="pill leave">' + icon('leave') + '<span>请假</span></span><span class="pill stop">' + icon('stop') + '<span>停课</span></span></p><div class="sectionline"><h2>' + longDate(focusDate) + '</h2></div>' + pauseBanner(state, focusDate) + (items.length ? items.map(item => lessonCard(state, item)).join('') : '<p class="day-empty">这一天没有课。</p>');
   }
   function periodHtml(state) {
-    const intro = '<p class="section-help">学期里，每周固定课照常出现。寒假、暑假或自定义时段如果选择暂停，这段日期里的固定课会先停下来，假期课用批量排课或复制一周另外排。</p>';
     if (!state.periods.length) {
-      return intro + '<div class="empty"><span class="empty-mark">' + icon('period') + '</span><b>还没有时段</b><p>可以先上一学期的课。放寒暑假前，把起止日期加进来。</p><button type="button" class="btn-solid" data-act="open-period">添加时段</button></div>';
+      return '<div class="empty"><span class="empty-mark">' + icon('period') + '</span><b>还没有时段</b><p>放寒暑假前再添加。</p><button type="button" class="btn-solid" data-act="open-period">添加时段</button></div>';
     }
     const cards = state.periods.slice().sort((a, b) => a.start.localeCompare(b.start)).map(period => {
       const stat = Engine.stats(state, period.start, period.end);
       return '<article class="period-card"><div class="lesson-title"><strong>' + esc(period.name) + '</strong><span class="pill ' + (period.pauseWeekly ? 'stop' : 'come') + '">' + icon(period.pauseWeekly ? 'holiday' : 'repeat') + '<span>' + (period.pauseWeekly ? '固定课暂停' : '固定课照常') + '</span></span></div><p>' + types[period.type] + ' · ' + period.start + ' 至 ' + period.end + '</p><div class="mini-stats"><span>计划 ' + money(stat.planned) + '</span><span>已上 ' + money(stat.taught) + '</span><span>请假 ' + stat.leaveCount + ' 次</span><span>实收 ¥' + money(stat.income) + '</span></div><div class="pair"><button type="button" class="btn-ghost" data-act="open-period" data-id="' + period.id + '">编辑</button><button type="button" class="btn-soft" data-act="batch-period" data-id="' + period.id + '">排这个时段的课</button></div></article>';
     }).join('');
-    return intro + cards + '<button type="button" class="btn-solid block" data-act="open-period">添加时段</button>';
+    return cards + '<button type="button" class="btn-solid block" data-act="open-period">添加时段</button>';
   }
   function slotList(state) {
     const slots = state.schedules.slice().sort((a, b) => a.weekday - b.weekday || a.time.localeCompare(b.time));
     if (!slots.length) {
-      return '<section id="slots"><div class="sectionline"><h2>每周固定课</h2></div><div class="empty"><span class="empty-mark">' + icon('repeat') + '</span><b>还没有固定时间</b><p>设一次星期和时间，以后每周都会出现，不用再重排。</p><button type="button" class="btn-solid" data-act="open-slot">添加固定课</button></div></section>';
+      return '<section id="slots"><div class="sectionline"><h2>每周固定课</h2></div><div class="empty"><span class="empty-mark">' + icon('repeat') + '</span><b>还没有固定时间</b><p>设一次星期和时间。</p><button type="button" class="btn-solid" data-act="open-slot">添加固定课</button></div></section>';
     }
     const rows = slots.map(slot => {
       const student = state.students.find(item => item.id === slot.sid);
@@ -305,7 +309,7 @@
     if (id && !slot) { toast('这条固定课已变更，请重新打开。'); return; }
     const current = slot || { sid: sid || (activeStudents(state)[0] || {}).id || '', weekday: Engine.weekday(today()), time: '16:00', units: 1, startDate: today(), endDate: '', periodId: '', active: true, note: '' };
     const periods = state.periods.map(period => '<option value="' + period.id + '"' + (period.id === current.periodId ? ' selected' : '') + '>只在「' + esc(period.name) + '」内上课</option>').join('');
-    sheet(slot ? '编辑固定课' : '每周固定课', '<form class="sched-sheet" id="slot-form"><p>设一次即可。以后每周同一天自动出现，改期和请假只影响单独那一节。</p>' +
+    sheet(slot ? '编辑固定课' : '每周固定课', '<form class="sched-sheet" id="slot-form"><p class="sheet-lead">设一次。改期和请假只动单独那一节。</p>' +
       studentOptions(state, current.sid) +
       '<label class="kf-field"><span>星期</span><select name="weekday">' + [1, 2, 3, 4, 5, 6, 7].map(day => '<option value="' + day + '"' + (day === current.weekday ? ' selected' : '') + '>' + Engine.weekdayName(day) + '</option>').join('') + '</select></label>' +
       '<label class="kf-field"><span>开始时间</span><input name="time" type="time" required step="300" value="' + current.time + '"></label>' +
@@ -368,7 +372,7 @@
   function openOnce(date) {
     const state = Store.get();
     if (needStudent(state)) return;
-    sheet('单次课', '<form class="sched-sheet" id="once-form"><p>只加这一天，不改变每周固定课。补课和假期课都用这个。</p>' + studentOptions(state, '') +
+    sheet('单次课', '<form class="sched-sheet" id="once-form"><p class="sheet-lead">只加这一天，不改每周固定课。</p>' + studentOptions(state, '') +
       '<label class="kf-field"><span>日期</span><input name="date" type="date" required value="' + esc(date || focusDate || today()) + '"></label>' +
       '<label class="kf-field"><span>时间</span><input name="time" type="time" required step="300" value="16:00"></label>' + unitBox(1) +
       '<p class="kf-error" role="alert" hidden></p><button class="btn-solid" type="submit">添加这一节</button></form>');
@@ -555,7 +559,7 @@
     if (needStudent(state)) return;
     const start = (preset && preset.start) || today();
     const end = (preset && preset.end) || Engine.addDays(today(), 6);
-    sheet('批量排课', '<form class="sched-sheet" id="batch-form"><p>在一段日期里，按选中的星期各加一节单次课。适合假期，不会改每周固定课。</p>' + studentOptions(state, '') +
+    sheet('批量排课', '<form class="sched-sheet" id="batch-form"><p class="sheet-lead">按选中的星期各加一节单次课，不改每周固定课。</p>' + studentOptions(state, '') +
       '<div class="kf-split"><label class="kf-field"><span>从</span><input name="start" type="date" required value="' + start + '"></label><label class="kf-field"><span>到</span><input name="end" type="date" required value="' + end + '"></label></div>' +
       '<fieldset class="checks"><legend>哪些星期</legend>' + [1, 2, 3, 4, 5, 6, 7].map(day => '<label><input type="checkbox" name="weekday" value="' + day + '"' + (day <= 5 ? ' checked' : '') + '>' + Engine.weekdayName(day) + '</label>').join('') + '</fieldset>' +
       '<label class="kf-field"><span>时间</span><input name="time" type="time" required step="300" value="10:00"></label>' + unitBox(1) +
@@ -644,7 +648,7 @@
     const state = Store.get();
     const slots = state.schedules.filter(slot => slot.sid === sid).sort((a, b) => a.weekday - b.weekday || a.time.localeCompare(b.time));
     const rows = slots.map(slot => '<button type="button" class="pref-row" data-act="open-slot" data-id="' + slot.id + '" data-sid="' + sid + '"><span class="pref-icon">' + icon('repeat') + '</span><span class="pref-copy"><b>' + Engine.weekdayName(slot.weekday) + ' ' + slot.time + ' · ' + money(slot.units) + ' 课时</b><small>' + (slot.active ? '每周自动出现' : '已停用') + '</small></span></button>').join('');
-    return '<section class="profile-slots"><h4>每周固定课</h4>' + (rows || '<p class="kf-info">还没有固定时间。设一次后，每周同一天都会出现。</p>') + '<button type="button" class="btn-solid" data-act="open-slot" data-sid="' + sid + '">添加固定课</button></section>';
+    return '<section class="profile-slots"><h4>每周固定课</h4>' + (rows || '<p class="kf-info">还没有固定时间。</p>') + '<button type="button" class="btn-solid" data-act="open-slot" data-sid="' + sid + '">添加固定课</button></section>';
   }
 
   async function commitTeach(item, linkId, confirmedDebt) {
@@ -733,6 +737,29 @@
     area.select();
   }
 
+  function inboxHtml(state) {
+    ensure();
+    beginPaint();
+    const blocks = [];
+    const missed = Engine.unmarked(state, today(), 45).slice().reverse();
+    if (missed.length) {
+      const shown = missed.slice(0, 12);
+      blocks.push('<section class="inbox-block"><h2>待登记 · ' + missed.length + '</h2>' + shown.map(item => lessonCard(state, item)).join('') + (missed.length > shown.length ? '<p class="section-help">更早的课在课表里按日期补记。</p>' : '') + '</section>');
+    }
+    const queue = Engine.makeupQueue(state);
+    if (queue.length) blocks.push('<section class="inbox-block"><h2>待补 · ' + queue.length + '</h2>' + queue.map(queueRow).join('') + '</section>');
+    const low = state.students.filter(student => !student.archived && Store.balance(state, student.id) <= state.settings.threshold);
+    if (low.length) {
+      blocks.push('<button type="button" class="notice-row" data-act="show-low"><span class="notice-mark warn">' + icon('bell') + '</span><span><b>' + low.length + ' 位学生课时不足</b><small>' + esc(low.slice(0, 3).map(student => student.name).join('、')) + '</small></span>' + icon('arrow') + '</button>');
+    }
+    if (backupReminderDue(state)) {
+      const never = !state.settings.backup;
+      blocks.push('<button type="button" class="notice-row" data-act="backup"><span class="notice-mark">' + icon('backup') + '</span><span><b>' + (never ? '还没有备份' : '该备份了') + '</b><small>' + (never ? '导出一份 JSON，存到自己的网盘或电脑' : '距离上次备份已超过 30 天') + '</small></span>' + icon('arrow') + '</button>');
+    }
+    const body = blocks.length ? blocks.join('') : '<div class="empty"><span class="empty-mark">' + icon('bell') + '</span><b>没有需要处理的事</b><p>待登记、待补、课时不足和备份会出现在这里。</p></div>';
+    return '<div class="subhead"><button type="button" class="text-btn" onclick="goBack()">' + icon('chevron-left') + '返回</button><h1>通知</h1></div><p class="daynote">只留下需要你处理的几件事。</p>' + body;
+  }
+
   document.addEventListener('click', event => {
     const button = event.target.closest('[data-act]');
     if (!button) return;
@@ -759,7 +786,7 @@
       'cal-mode': () => { calMode = button.dataset.mode; render(); },
       'stat-range': () => { statRange = button.dataset.range; render(); },
       'goto-slots': () => { goTimetable('week'); setTimeout(() => { const slots = document.getElementById('slots'); if (slots) slots.scrollIntoView({ block: 'start' }); }, 30); },
-      backup: () => Prefs.backup(),
+      backup: () => Prefs.askBackup(),
       'show-low': () => showLowStudents(),
       'copy-day': () => copyDay(button.dataset.date),
       'open-student': () => openProfile(button.dataset.sid),
@@ -791,7 +818,8 @@
   });
 
   window.Sched = {
-    todayHtml, timetableHtml, profileHtml, focusToday() { focusDate = today(); }, setMode(mode) { calMode = mode; },
+    todayHtml, timetableHtml, profileHtml, inboxHtml, statsHtml: statsPanel,
+    focusToday() { focusDate = today(); }, setMode(mode) { calMode = mode; },
     pickPeriod(id) { statPeriodId = id; render(); }, pickMonth(value) { if (value) { monthCursor = value; render(); } }
   };
 })();
