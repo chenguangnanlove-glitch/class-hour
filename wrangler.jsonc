@@ -1,0 +1,12 @@
+{
+  "name": "class-hour",
+  "pages_build_output_dir": "dist",
+  "compatibility_date": "2026-11-28",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "class-hour-auth",
+      "database_id": "b66602fa-10a0-44e6-b529-2f4a58c83238"
+    }
+  ]
+}
