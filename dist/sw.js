@@ -1,6 +1,6 @@
 // Bump the release number whenever the application bundle changes.
 const prefix = 'jiankeshi:' + self.registration.scope + ':';
-const version = prefix + '7';
+const version = prefix + '8';
 const files = ['index.html','demo.html','style.css','schedule.css','cloud.css','app.js','icons.js','engine.js','data.js','forms.js','forms.css','cloud.js','settings.js','settings.css','schedule.js','manifest.webmanifest','demo-manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(version).then(cache => cache.addAll(files.map(path => new Request(path,{cache:'reload'})))).then(() => self.skipWaiting()));

@@ -47,6 +47,34 @@
     );
   }
 
+  // 同步基线：记住上次成功同步时的云端时间戳和本地快照，
+  // 用来区分「这台设备改的」和「另一台设备改的」。
+  const BASELINE_KEY = 'jiankeshi-cloud-baseline-v1';
+
+  function getBaseline() {
+    try {
+      const raw = localStorage.getItem(BASELINE_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      return parsed && typeof parsed === 'object' ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function setBaseline(cloudUpdatedAt, ledger) {
+    try {
+      localStorage.setItem(
+        BASELINE_KEY,
+        JSON.stringify({
+          cloudUpdatedAt: cloudUpdatedAt || null,
+          snapshot: JSON.stringify(ledger || null),
+        })
+      );
+    } catch {
+      // 隐私模式或存储已满时忽略，下次退回按内容比对
+    }
+  }
+
   async function api(path, options = {}) {
     const res = await fetch(path, {
       credentials: 'same-origin',
@@ -145,6 +173,11 @@
       if (state.cloudEnabled && !state.user && urlInvite) {
         openAuth(urlInvite);
       }
+
+      // 已登录时主动对一次账：否则在另一台设备上做的改动永远看不到
+      if (state.cloudEnabled && state.user && !data.blocked) {
+        reconcile({ silent: true }).catch(() => {});
+      }
     } catch {
       // 纯本地静态运行（例如 python3 -m http.server）时静默降级为本地模式
       state.initialized = true;
@@ -190,6 +223,7 @@
       state.syncStatus = 'synced';
       state.lastSyncAt = res.updatedAt;
       if (state.user) state.user.ledgerUpdatedAt = res.updatedAt;
+      setBaseline(res.updatedAt, local);
       render();
       if (!silent) toast('已同步到云端');
     } catch (err) {
@@ -221,8 +255,86 @@
     state.lastSyncAt = updatedAt;
     state.syncStatus = 'synced';
     if (state.user) state.user.ledgerUpdatedAt = updatedAt;
+    setBaseline(updatedAt, Store.get());
     render();
     toast('已从云端恢复账本');
+  }
+
+  /* 双向同步：先读云端，再判断是上传、拉取还是询问用户。
+     silent=true 用于启动时自动同步，出错不打扰用户。 */
+  async function reconcile({ silent = true } = {}) {
+    if (isDemo || !state.cloudEnabled || !state.user) return { action: 'skip' };
+
+    let remote;
+    try {
+      remote = await api('/api/ledger', { method: 'GET' });
+    } catch (err) {
+      if (!handleSessionRevoked(err) && !silent) {
+        toast('无法读取云端账本：' + (err.message || '请稍后重试'), null, null, 'error');
+      }
+      return { action: 'error' };
+    }
+
+    const local = Store.get();
+    const localSnap = JSON.stringify(local || null);
+    const localHas = hasLocalData(local);
+    const remoteHas = Boolean(remote.ledger) && hasLocalData(remote.ledger);
+    const base = getBaseline();
+    const localChanged = base ? localSnap !== base.snapshot : localHas;
+    const remoteChanged = base ? remote.updatedAt !== base.cloudUpdatedAt : remoteHas;
+
+    if (!remoteHas && !localHas) {
+      setBaseline(remote.updatedAt, local);
+      state.syncStatus = 'idle';
+      render();
+      return { action: 'none' };
+    }
+
+    if (!remoteHas && localHas) {
+      await uploadLedger(silent);
+      return { action: 'upload' };
+    }
+
+    if (remoteHas && !localHas) {
+      await applyCloudLedger(remote.ledger, remote.updatedAt);
+      return { action: 'pull' };
+    }
+
+    // 两边都有数据：内容相同则只刷新同步时间
+    if (localSnap === JSON.stringify(remote.ledger)) {
+      state.lastSyncAt = remote.updatedAt;
+      state.syncStatus = 'synced';
+      if (state.user) state.user.ledgerUpdatedAt = remote.updatedAt;
+      setBaseline(remote.updatedAt, remote.ledger);
+      render();
+      return { action: 'none' };
+    }
+
+    // 只有云端动过 → 拉下来（另一台设备改的）
+    if (remoteChanged && !localChanged) {
+      await applyCloudLedger(remote.ledger, remote.updatedAt);
+      return { action: 'pull' };
+    }
+
+    // 只有本机动过 → 推上去
+    if (localChanged && !remoteChanged) {
+      await uploadLedger(silent);
+      return { action: 'upload' };
+    }
+
+    // 两边都动过（或首次同步时两边都有数据）→ 让用户选，绝不静默覆盖
+    window.__cloudPendingLedger = remote;
+    sheet(
+      '选择要保留的账本',
+      '<div class="pref-sheet">' +
+        '<p>这台设备和云端都有账本数据，请选择本次同步方向：</p>' +
+        '<p class="cloud-tip">云端最近更新：' + esc(fmtTime(remote.updatedAt)) + '（' + (remote.ledger.students ? remote.ledger.students.length : 0) + ' 名学生）<br>本机当前账本：' + (local.students ? local.students.length : 0) + ' 名学生</p>' +
+        '<div class="pref-actions">' +
+        '<button type="button" onclick="Cloud.resolveSync(\'cloud\')">使用云端账本</button>' +
+        '<button type="button" class="pref-primary" onclick="Cloud.resolveSync(\'local\')">用本机覆盖云端</button>' +
+        '</div></div>'
+    );
+    return { action: 'conflict' };
   }
 
   async function syncAfterLogin() {
@@ -245,6 +357,7 @@
         if (JSON.stringify(remote.ledger) === JSON.stringify(local)) {
           state.lastSyncAt = remote.updatedAt;
           state.syncStatus = 'synced';
+          setBaseline(remote.updatedAt, remote.ledger);
           render();
           toast('登录成功，云端与本地账本一致');
           return;
@@ -287,7 +400,10 @@
 
   async function syncNow() {
     if (!state.user) return openAuth();
-    await uploadLedger(false);
+    state.syncStatus = 'syncing';
+    render();
+    const result = await reconcile({ silent: false });
+    if (result.action === 'none') toast('云端与本机已一致');
   }
 
   function startOtpCooldown(seconds) {
