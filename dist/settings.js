@@ -51,6 +51,7 @@
     ];
     return '<div class="subhead"><button type="button" class="text-btn" onclick="goBack()">' + icon('chevron-left') + '返回</button><h1>使用说明</h1></div><div class="guide">' +
       sections.map(([title, text]) => '<section><h2>' + title + '</h2><p>' + text + '</p></section>').join('') +
+      '<section><h2>新手上手</h2><p>第一次用，看一页纸就够了：五步、每天做什么、卡片上的字什么意思。<br><a class="text-btn" href="start.html" target="_blank" rel="noopener">打开快速上手 →</a></p></section>' +
       '<section><h2>产品介绍</h2><p>想了解这个工具适合谁用、和其他记账方式比有什么不同，可以打开产品说明页。<br><a class="text-btn" href="product.html" target="_blank" rel="noopener">打开产品说明 →</a></p></section>' +
       '</div>';
   }

@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>简课时 · 快速上手</title>
+  <meta name="description" content="五步用起来。给老师的简课时一页纸说明。">
+  <meta name="theme-color" content="#3e5cdb">
+  <link rel="icon" href="icon-192.png" type="image/png">
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f7f8fa;
+      --card: #ffffff;
+      --ink: #1b2330;
+      --mute: #667085;
+      --line: #e6e9ef;
+      --soft: #eef1f6;
+      --accent: #3e5cdb;
+      --accent-ink: #2a43b5;
+      --accent-soft: #e8edfb;
+      --green: #0f7b52;
+      --green-soft: #e6f5ee;
+      --amber: #9a6700;
+      --amber-soft: #fbf4e6;
+      --red: #b42318;
+      --red-soft: #fdecec;
+      --shadow: 0 1px 2px rgba(22,28,40,.05);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--ink);
+      font: 16px/1.7 "PingFang SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap { width: min(100% - 32px, 620px); margin: 0 auto; padding: 0 0 60px; }
+
+    header { padding: 38px 0 26px; }
+    .badge {
+      display: inline-block; padding: 4px 11px; border-radius: 99px;
+      background: var(--accent-soft); color: var(--accent-ink);
+      font-size: 12.5px; font-weight: 650; margin-bottom: 14px;
+    }
+    h1 { font-size: clamp(23px, 6vw, 30px); margin: 0 0 10px; letter-spacing: -.3px; line-height: 1.3; }
+    header p { margin: 0; color: var(--mute); font-size: 15px; }
+
+    /* ---- 五步 ---- */
+    .step {
+      background: var(--card); border: 1px solid var(--line);
+      border-radius: 16px; padding: 20px 20px 18px;
+      margin-bottom: 14px; box-shadow: var(--shadow);
+    }
+    .step-head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+    .n {
+      flex: 0 0 auto; width: 28px; height: 28px; border-radius: 9px;
+      background: var(--accent); color: #fff;
+      display: grid; place-items: center; font-size: 14px; font-weight: 800;
+    }
+    .step-head h2 { margin: 0; font-size: 17px; font-weight: 750; letter-spacing: -.1px; }
+    .step-body { padding-left: 40px; font-size: 15px; }
+    .step-body p { margin: 0 0 10px; }
+    .step-body p:last-child { margin-bottom: 0; }
+    .step-body ol, .step-body ul { margin: 0 0 10px; padding-left: 20px; }
+    .step-body li { margin-bottom: 6px; }
+
+    /* ---- 标签演示 ---- */
+    .tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+    .tag {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 5px 11px; border-radius: 9px;
+      font-size: 13px; font-weight: 650;
+    }
+    .t-go { background: var(--accent-soft); color: var(--accent-ink); }
+    .t-ok { background: var(--green-soft); color: var(--green); }
+    .t-warn { background: var(--amber-soft); color: var(--amber); }
+    .t-bad { background: var(--red-soft); color: var(--red); }
+    .t-mute { background: var(--soft); color: var(--mute); }
+
+    /* ---- 关键提示 ---- */
+    .callout {
+      border-radius: 13px; padding: 14px 16px; font-size: 14.5px;
+      margin: 14px 0; border-left: 4px solid;
+    }
+    .callout b { display: block; margin-bottom: 4px; }
+    .callout.danger { background: var(--red-soft); border-color: var(--red); color: #7d1a12; }
+    .callout.good { background: var(--green-soft); border-color: var(--green); color: #0a5940; }
+    .callout.info { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
+    .callout.warn { background: var(--amber-soft); border-color: var(--amber); color: #7a5200; }
+
+    /* ---- 分节 ---- */
+    h3.sec {
+      font-size: 13px; text-transform: none; letter-spacing: .4px;
+      color: var(--mute); font-weight: 700;
+      margin: 34px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line);
+    }
+
+    /* ---- 一句话口诀 ---- */
+    .motto {
+      background: linear-gradient(150deg, #2f49c4, #3e5cdb 55%, #5069dd);
+      color: #fff; border-radius: 18px; padding: 24px 22px; margin: 20px 0;
+    }
+    .motto b { display: block; font-size: 16px; margin-bottom: 10px; opacity: .92; }
+    .motto .line { font-size: 17px; font-weight: 750; line-height: 1.6; letter-spacing: -.2px; }
+
+    /* ---- 表格 ---- */
+    table { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--card);
+            border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+    th, td { padding: 11px 14px; text-align: left; border-top: 1px solid var(--line); vertical-align: top; }
+    th { background: var(--soft); font-weight: 700; font-size: 13px; color: var(--mute); border-top: 0; }
+    td:first-child { font-weight: 650; white-space: nowrap; }
+
+    footer {
+      margin-top: 34px; padding-top: 20px; border-top: 1px solid var(--line);
+      font-size: 13.5px; color: var(--mute); text-align: center;
+    }
+    footer a { color: var(--accent-ink); }
+
+    code {
+      background: var(--soft); padding: 2px 6px; border-radius: 6px;
+      font-size: 13px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .kbd {
+      display: inline-block; padding: 1px 7px; border-radius: 6px;
+      background: var(--soft); border: 1px solid var(--line);
+      font-size: 13px; font-weight: 650;
+    }
+    @media (max-width: 480px) {
+      .step-body { padding-left: 0; }
+      .table-wrap { overflow-x: auto; }
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <span class="badge">简课时 · 一页纸</span>
+    <h1>五步，就能开始记课时</h1>
+    <p>不用学一套系统。每天你只需要打开「今日」，点两下就结束了。</p>
+  </header>
+
+  <!-- 1 -->
+  <div class="step">
+    <div class="step-head"><div class="n">1</div><h2>先登录</h2></div>
+    <div class="step-body">
+      <p>打开网址 → 底部「我的」→「登录 / 注册云端账号」→ 切到 <b>密码登录</b> 标签页 → 填邮箱和密码 → 提交。</p>
+      <p>第一次提交会<b>自动注册</b>，不用另外点注册。<b>邮箱随手填一个就好</b>（QQ、163、Gmail 都行），它只是你的登录名，不需要能收信。</p>
+      <div class="callout danger">
+        <b>密码记在哪里？</b>
+        建议记在手机备忘录。忘记密码需要找管理员重置，没有自助找回。
+      </div>
+    </div>
+  </div>
+
+  <!-- 2 -->
+  <div class="step">
+    <div class="step-head"><div class="n">2</div><h2>录入学生</h2></div>
+    <div class="step-body">
+      <p>点底部「学生」→ 右上「添加学生」，填四项：</p>
+      <ul>
+        <li><b>姓名</b></li>
+        <li><b>科目</b>（钢琴、声乐、尤克里里……自己写）</li>
+        <li><b>单节课价</b></li>
+        <li><b>剩余课时</b> —— 现在还剩几节就填几节</li>
+      </ul>
+      <p>后面的电话、备注可以不填。</p>
+      <p style="color:var(--mute);font-size:14px">学生列表每行右边有个「<b>消课</b>」按钮，用来记没排进课表的临时加课。</p>
+    </div>
+  </div>
+
+  <!-- 3 -->
+  <div class="step">
+    <div class="step-head"><div class="n">3</div><h2>设一次每周固定课</h2></div>
+    <div class="step-body">
+      <p>点「课表」→ 给每位学生设一次<b>星期几 + 几点</b>。</p>
+      <p><b>设一次就够，一辈子不用再设。</b>之后每个对应的星期，这节课都会自己出现。</p>
+      <div class="callout info">
+        <b>临时调课怎么办？</b>
+        单节课改期就行，改的只是那一节，下周的固定时间不受影响。
+      </div>
+    </div>
+  </div>
+
+  <!-- 4 -->
+  <div class="step">
+    <div class="step-head"><div class="n">4</div><h2>每天只做一件事</h2></div>
+    <div class="step-body">
+      <p>打开「今日」，你会看到今天该上的课。每节课一张卡，右下角两个按钮：</p>
+      <div class="tags">
+        <span class="tag t-ok">已上</span>
+        <span class="tag t-warn">请假</span>
+      </div>
+      <p><b>上完了 → 点「已上」</b>，这才会扣课时。<br><b>没上 → 点「请假」</b>，系统按规则判断扣不扣。</p>
+      <div class="callout good">
+        <b>点错了不用慌</b>
+        底部会弹出提示条，点「撤销」就回去了，余额也会还原。
+      </div>
+      <div class="callout warn">
+        <b>重要：不点就不会扣课时</b>
+        课上了但忘了点「已上」，余额不会变。每天花十秒点一遍，账才准。
+      </div>
+    </div>
+  </div>
+
+  <!-- 5 -->
+  <div class="step">
+    <div class="step-head"><div class="n">5</div><h2>收到学费时记一笔</h2></div>
+    <div class="step-body">
+      <p>在「学生」里<b>点开这位学生</b>，详情页上有两个按钮：</p>
+      <div class="tags">
+        <span class="tag t-go">消课</span>
+        <span class="tag t-go">缴费续课</span>
+      </div>
+      <p>点「<b>缴费续课</b>」，填<b>实收金额</b>。系统按「金额 ÷ 单节课价」自动算出加多少课时，你也可以手改，还可以另填赠送课时。</p>
+      <p><b>实收 = 真正收到的钱。</b>不是单价乘课时，只统计你实际收到的。</p>
+    </div>
+  </div>
+
+  <!-- 口诀 -->
+  <div class="motto">
+    <b>记住这一句就够了</b>
+    <div class="line">每天开「今日」，<br>上完点「已上」，没上点「请假」。</div>
+  </div>
+
+  <!-- 状态标签 -->
+  <h3 class="sec">卡片上的字是什么意思</h3>
+  <div class="table-wrap">
+  <table>
+    <tr><th>你会看到</th><th>意思</th></tr>
+    <tr><td><span class="tag t-go">将到</span></td><td>这节课还没到时间，等上完再点</td></tr>
+    <tr><td><span class="tag t-mute">待登记</span></td><td>时间已经过了，但你还没点「已上」或「请假」。<b>补点一下</b></td></tr>
+    <tr><td><span class="tag t-ok">已上</span></td><td>已扣课时，记账完成</td></tr>
+    <tr><td><span class="tag t-mute">提前请假</span></td><td>不扣课时，进了「待补」，记得另排补课</td></tr>
+    <tr><td><span class="tag t-warn">当日请假</span></td><td>按你的设置，可能扣了也可能没扣</td></tr>
+    <tr><td><span class="tag t-warn">当日请假·已扣</span></td><td>当天请假，扣了课时</td></tr>
+    <tr><td><span class="tag t-mute">老师取消</span></td><td>你取消的，不扣课时，进了「待补」</td></tr>
+    <tr><td><span class="tag t-mute">假期停课</span></td><td>假期时段里的课，不扣课时</td></tr>
+  </table>
+  </div>
+
+  <!-- 请假规则 -->
+  <h3 class="sec">请假到底扣不扣课时</h3>
+  <div class="table-wrap">
+  <table>
+    <tr><th>情况</th><th>扣课时？</th><th>进待补？</th></tr>
+    <tr><td>提前请假</td><td style="color:var(--green);font-weight:700">不扣</td><td>是</td></tr>
+    <tr><td>当天请假</td><td>看设置</td><td>看设置</td></tr>
+    <tr><td>老师取消</td><td style="color:var(--green);font-weight:700">不扣</td><td>是</td></tr>
+    <tr><td>假期停课</td><td style="color:var(--green);font-weight:700">不扣</td><td>否</td></tr>
+  </table>
+  </div>
+  <p style="font-size:14px;color:var(--mute);margin-top:10px">
+    「当天请假」默认<b>扣课时</b>。想改成不扣：进「我的 → 请假与时间重叠」，把开关关掉。
+  </p>
+
+  <!-- 待补 -->
+  <h3 class="sec">「待补」是什么</h3>
+  <div class="step" style="margin-top:0">
+    <div class="step-body" style="padding-left:0">
+      <p>请了假的课，如果按规则不扣课时，就会进入<b>待补清单</b>——意思是这节课欠着，以后要补上。</p>
+      <p>补课有两种做法：</p>
+      <ol>
+        <li>在「课表」里给这位学生<b>单独排一节课</b>，排上后待补自动销掉；</li>
+        <li>临时加课，用学生卡上的「<b>消课</b>」直接扣。</li>
+      </ol>
+      <div class="callout info">
+        <b>待补在哪看？</b>
+        右上角的铃铛里，或者「我的 → 通知」。
+      </div>
+    </div>
+  </div>
+
+  <!-- 数据安全 -->
+  <h3 class="sec">最重要的一件事：别丢数据</h3>
+  <div class="callout danger">
+    <b>数据存在你的浏览器里，清缓存就没了</b>
+    换手机、换浏览器、清除网站数据，本地账本会消失。
+  </div>
+  <div class="step" style="margin-top:14px">
+    <div class="step-body" style="padding-left:0">
+      <p><b>做这两件事，就不用担心：</b></p>
+      <ol>
+        <li><b>在第二台设备上也登录一次</b>（电脑或另一台手机），用同一个邮箱和密码。这样云端有完整备份，手机丢了也能找回。</li>
+        <li><b>每月点一次「我的 → 备份全部数据」</b>，下载一个 JSON 文件，存到网盘或发给自己。</li>
+      </ol>
+      <p style="color:var(--mute);font-size:14px">
+        第 2 条不能省。云端同步是「同步」，不是「备份」——两边数据不一致时，你选错一次，云端也跟着错。
+      </p>
+    </div>
+  </div>
+
+  <!-- 常见疑问 -->
+  <h3 class="sec">可能遇到的几个问题</h3>
+
+  <div class="step">
+    <div class="step-body" style="padding-left:0">
+      <p><b>「今日」里看不到课？</b><br>
+      先确认「课表」里给这位学生设了星期几。固定课是按星期算的，不设不会出现。</p>
+
+      <p><b>手机上怎么加到桌面？</b><br>
+      iPhone 用 Safari 打开，点底部中间的分享按钮 → 往下滑 → 「添加到主屏幕」。<br>
+      安卓用 Chrome 打开，右上角菜单 →「安装应用」。</p>
+
+      <p><b>手机和电脑数据不一致？</b><br>
+      把手机页面<b>彻底关掉再重新打开</b>。同步只在页面打开那一刻发生，切到后台不会自动拉取。</p>
+
+      <p><b>CSV 导出的表格能导回来吗？</b><br>
+      不能。CSV 只能拿去 Excel 看。要能恢复的备份，用 JSON。</p>
+
+      <p style="margin-bottom:0"><b>放寒假了，课表怎么处理？</b><br>
+      「课表 → 时段」里加一个假期时段，勾选「暂停每周固定课」。假期里要上的课，用「批量排课」单独排。</p>
+    </div>
+  </div>
+
+  <footer>
+    有问题随时找我 · <a href="product.html">完整产品说明</a> · <a href="index.html">打开简课时</a>
+  </footer>
+
+</div>
+</body>
+</html>
