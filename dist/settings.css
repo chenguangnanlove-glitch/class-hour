@@ -43,3 +43,25 @@
 }
 .pref-actions { display: flex; gap: 10px; }
 .pref-actions button { flex: 1; min-height: 44px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); font: inherit; cursor: pointer; }
+
+/* ---- 安装引导 ---- */
+.install-steps {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding-left: 22px;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.install-steps li { padding-left: 2px; }
+.install-inline-icon {
+  width: 20px;
+  height: 20px;
+  vertical-align: -4px;
+  margin: 0 2px;
+  padding: 2px;
+  border-radius: 5px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  box-sizing: content-box;
+}

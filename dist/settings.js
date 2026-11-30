@@ -35,7 +35,7 @@
       row('threshold', '课时不足提醒', '剩余 ' + esc(state.settings.threshold) + ' 课时及以下', 'Prefs.threshold()') +
       '</section><section class="pref-panel"><div class="pref-heading"><h2>这台设备</h2></div>' +
       row('moon', '深色模式', dark ? '已开启' : '已关闭', 'Prefs.theme()', '<span aria-hidden="true" class="pref-switch ' + (dark ? 'on' : '') + '"><i></i></span>') +
-      row('phone', '添加到手机桌面', '用原来的网址安装', 'Prefs.install()') +
+      row('phone', '添加到手机桌面', installRowCaption(), 'Prefs.install()') +
       '</section></div>';
   }
   function guidePage() {
@@ -241,7 +241,22 @@
     } catch (error) { toast(error.message || '保存失败'); }
   }
   function install() {
-    sheet('添加到手机桌面', '<div class="pref-sheet"><p>安卓用 Chrome 的「添加到主屏幕」。电脑用地址栏旁的安装。请一直用同一个网址。</p><button type="button" class="pref-primary" onclick="closeSheet()">知道了</button></div>');
+    if (window.Install && typeof window.Install.show === 'function') {
+      window.Install.show();
+      return;
+    }
+    // 安装模块未加载时的兼容提示
+    sheet(
+      '添加到手机桌面',
+      '<div class="pref-sheet"><p>安卓用 Chrome 的「添加到主屏幕」。电脑用地址栏旁的安装。请一直用同一个网址。</p><button type="button" class="pref-primary" onclick="closeSheet()">知道了</button></div>'
+    );
+  }
+
+  function installRowCaption() {
+    if (window.Install && typeof window.Install.statusText === 'function') {
+      return window.Install.statusText();
+    }
+    return '用原来的网址安装';
   }
   window.settingsPage = settingsPage;
   window.guidePage = guidePage;
