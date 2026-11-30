@@ -191,6 +191,10 @@
     }
     .faq-body ol, .faq-body ul { margin: 8px 0 10px; padding-left: 20px; }
     .faq-body li { margin-bottom: 5px; }
+    .faq-body .faq-hint {
+      background: var(--accent-soft); color: var(--accent-ink);
+      border-radius: 10px; padding: 9px 13px; font-size: 13.5px; margin-top: 12px;
+    }
 
     /* ---------- 开始使用 ---------- */
     .start {
@@ -505,9 +509,10 @@
     <details>
       <summary>为什么发给别人的验证码对方收不到？</summary>
       <div class="faq-body">
-        <p>试用期用的是免费邮件服务，暂时<b>只能发到我自己的邮箱</b>。所以其他老师不要走「验证码登录」。</p>
-        <p>请用<b>「密码登录」</b>：打开登录弹窗，切到「密码登录」标签页，填邮箱（可以填任意邮箱，包括 QQ 邮箱）和自己的密码，提交后会自动注册并登录。</p>
-        <p>密码不需要收邮件，也不受邮件服务限制，这是目前给其他老师用的推荐方式。</p>
+        <p>目前推荐所有老师都用<b>「密码登录」</b>，它不依赖邮件，最稳。</p>
+        <p>操作：打开登录弹窗后，切到「密码登录」标签页，填自己的邮箱（QQ、163、Gmail 都可以）和自设密码，提交后会自动注册并登录。以后每次都用这个邮箱加密码登录。</p>
+        <p>「验证码登录」是另一种方式，需要能收到邮件。如果你的邮箱收不到验证码，<b>换用密码登录即可</b>，两者登录的是同一个账号，数据互通。</p>
+        <p class="faq-hint"><b>提示：</b>密码建议记在手机备忘录里。忘记密码需要找我重置。</p>
       </div>
     </details>
 
