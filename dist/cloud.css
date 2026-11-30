@@ -232,3 +232,31 @@ button.admin-row:hover { background: var(--soft); }
 }
 .user-detail-row span { color: var(--mute); flex-shrink: 0; }
 .user-detail-row b { text-align: right; word-break: break-all; }
+
+/* ---- 登录方式 tab ---- */
+.auth-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  background: var(--soft);
+  border-radius: 14px;
+  margin-bottom: 4px;
+}
+.auth-tab {
+  flex: 1;
+  min-height: 40px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--mute);
+  font: inherit;
+  font-weight: 650;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background .15s ease, color .15s ease;
+}
+.auth-tab.on {
+  background: var(--card);
+  color: var(--accent-ink);
+  box-shadow: 0 1px 3px rgba(16,20,32,.10);
+}

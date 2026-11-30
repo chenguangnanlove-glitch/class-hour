@@ -8,7 +8,9 @@ CREATE TABLE IF NOT EXISTS users (
   created_at TEXT NOT NULL,
   last_login_at TEXT,
   blocked_at TEXT,
-  note TEXT DEFAULT ''
+  note TEXT DEFAULT '',
+  password_hash TEXT,
+  password_updated_at TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_users_created_at ON users(created_at DESC);

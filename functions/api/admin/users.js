@@ -14,6 +14,7 @@ export async function onRequestGet({ request, env }) {
        u.last_login_at,
        u.blocked_at,
        u.note,
+       u.password_hash,
        l.updated_at AS ledger_updated_at
      FROM users u
      LEFT JOIN ledgers l ON l.user_id = u.id
@@ -26,6 +27,7 @@ export async function onRequestGet({ request, env }) {
     status: row.status,
     isAdmin: isAdminEmail(row.email, env),
     isSelf: row.id === auth.user.id,
+    hasPassword: Boolean(row.password_hash),
     invitedByCode: row.invited_by_code || null,
     createdAt: row.created_at,
     lastLoginAt: row.last_login_at || null,

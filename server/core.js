@@ -87,6 +87,100 @@ export async function sha256Hex(input) {
   return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
 }
 
+/* ===== 密码哈希（PBKDF2-SHA256）=====
+ *
+ * 存储格式：pbkdf2$<迭代次数>$<盐hex>$<派生密钥hex>
+ * 把参数写进字符串，以后调高迭代次数时老密码仍可验证，无需强制重置。
+ */
+
+const PBKDF2_ITERATIONS = 100000;
+const PBKDF2_SALT_BYTES = 16;
+export const PASSWORD_MIN_LENGTH = 8;
+export const PASSWORD_MAX_LENGTH = 200;
+
+function toHex(bytes) {
+  return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
+}
+
+function fromHex(hex) {
+  const clean = String(hex || '');
+  if (clean.length % 2 !== 0) return null;
+  const out = new Uint8Array(clean.length / 2);
+  for (let i = 0; i < out.length; i++) {
+    const byte = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+    if (Number.isNaN(byte)) return null;
+    out[i] = byte;
+  }
+  return out;
+}
+
+async function pbkdf2(password, salt, iterations) {
+  const baseKey = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(String(password)),
+    'PBKDF2',
+    false,
+    ['deriveBits']
+  );
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', salt, iterations, hash: 'SHA-256' },
+    baseKey,
+    256
+  );
+  return new Uint8Array(bits);
+}
+
+/** 校验密码格式，返回错误文案或 null */
+export function validatePassword(password) {
+  if (typeof password !== 'string' || !password) return '请输入密码';
+  if (password.length < PASSWORD_MIN_LENGTH) return `密码至少 ${PASSWORD_MIN_LENGTH} 位`;
+  if (password.length > PASSWORD_MAX_LENGTH) return `密码不能超过 ${PASSWORD_MAX_LENGTH} 位`;
+  return null;
+}
+
+/** 生成存储用的密码哈希 */
+export async function hashPassword(password) {
+  const salt = crypto.getRandomValues(new Uint8Array(PBKDF2_SALT_BYTES));
+  const derived = await pbkdf2(password, salt, PBKDF2_ITERATIONS);
+  return `pbkdf2$${PBKDF2_ITERATIONS}$${toHex(salt)}$${toHex(derived)}`;
+}
+
+/** 常数时间比对，避免时序侧信道 */
+function timingSafeEqual(a, b) {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+  return diff === 0;
+}
+
+/** 验证密码；存储格式异常或为空一律返回 false */
+export async function verifyPassword(password, stored) {
+  if (typeof stored !== 'string' || !stored) return false;
+  const parts = stored.split('$');
+  if (parts.length !== 4 || parts[0] !== 'pbkdf2') return false;
+  const iterations = parseInt(parts[1], 10);
+  if (!Number.isFinite(iterations) || iterations < 1000 || iterations > 1000000) return false;
+  const salt = fromHex(parts[2]);
+  const expected = fromHex(parts[3]);
+  if (!salt || !expected) return false;
+  try {
+    const actual = await pbkdf2(password, salt, iterations);
+    return timingSafeEqual(actual, expected);
+  } catch {
+    return false;
+  }
+}
+
+/** 生成一个人类可读的临时密码（用于管理员重置） */
+export function generateTempPassword() {
+  // 去掉易混淆字符：0/O、1/l/I
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+  const bytes = crypto.getRandomValues(new Uint8Array(10));
+  let out = '';
+  for (let i = 0; i < bytes.length; i++) out += alphabet[bytes[i] % alphabet.length];
+  return out;
+}
+
 export function getSecret(env) {
   return (env && env.SESSION_SECRET) || 'jiankeshi-dev-secret-change-in-production';
 }
@@ -174,7 +268,8 @@ export async function getAuthSession(request, env) {
        u.status AS status,
        u.invited_by_code AS invited_by_code,
        u.created_at AS created_at,
-       u.last_login_at AS last_login_at
+       u.last_login_at AS last_login_at,
+       u.password_hash AS password_hash
      FROM sessions s
      JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = ?`
@@ -202,11 +297,50 @@ export async function getAuthSession(request, env) {
       email: row.email,
       status: row.status,
       isAdmin: isAdminEmail(row.email, env),
+      hasPassword: Boolean(row.password_hash),
       invitedByCode: row.invited_by_code || null,
       createdAt: row.created_at,
       lastLoginAt: row.last_login_at,
     },
     blocked: false,
+  };
+}
+
+/** 签发会话并返回可直接用于响应的 set-cookie 头
+ *  抽出来供「验证码登录」与「密码登录」共用，避免两处逻辑漂移 */
+export async function issueSession(request, env, userId) {
+  const nowDate = new Date();
+  const now = nowDate.toISOString();
+  const rawToken = generateToken();
+  const tokenHash = await sha256Hex(`${rawToken}:${getSecret(env)}`);
+  const sessionId = generateId('ses');
+  const sessionExpiresAt = new Date(nowDate.getTime() + SESSION_TTL_SECONDS * 1000).toISOString();
+
+  await env.DB.prepare(
+    `INSERT INTO sessions (id, user_id, token_hash, created_at, expires_at, last_seen_at)
+     VALUES (?, ?, ?, ?, ?, ?)`
+  )
+    .bind(sessionId, userId, tokenHash, now, sessionExpiresAt, now)
+    .run();
+
+  return { setCookie: buildSessionCookie(request, rawToken), now, sessionId };
+}
+
+/** 组装登录成功后返回给前端的用户对象 */
+export async function buildUserPayload(env, row) {
+  const ledger = await env.DB.prepare('SELECT updated_at FROM ledgers WHERE user_id = ?')
+    .bind(row.id)
+    .first();
+  return {
+    id: row.id,
+    email: row.email,
+    status: row.status,
+    isAdmin: isAdminEmail(row.email, env),
+    hasPassword: Boolean(row.password_hash),
+    invitedByCode: row.invited_by_code || null,
+    createdAt: row.created_at,
+    lastLoginAt: row.last_login_at || null,
+    ledgerUpdatedAt: ledger ? ledger.updated_at : null,
   };
 }
 

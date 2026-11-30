@@ -23,6 +23,7 @@
     syncTimer: null,
     suppressNextSync: false,
     forceInviteInput: false,
+    authTab: 'otp', // 'otp' | 'password'
   };
 
   function fmtTime(iso) {
@@ -431,38 +432,142 @@
     }, 1000);
   }
 
-  function openAuth(prefillInvite = '') {
+  // 登录方式：'otp' 邮箱验证码 | 'password' 密码
+  function openAuth(prefillInvite = '', mode) {
     if (!state.cloudEnabled) {
       toast('当前为纯本地模式，尚未连接云端服务', null, null, 'error');
       return;
     }
+    const tab = mode || (state.authTab === 'password' ? 'password' : 'otp');
+    state.authTab = tab;
     const inviteVal = prefillInvite || getInviteFromUrl() || '';
     const needInviteHint = state.registrationMode === 'invite_only' || Boolean(inviteVal) || state.forceInviteInput;
 
-    const tipHtml =
-      state.registrationMode === 'invite_only'
-        ? '<p class="cloud-tip warn">当前已开启「仅邀请码可注册」：新用户需填写邀请码才能注册；已注册过的账号直接输入邮箱验证码登录即可，无需邀请码。</p>'
-        : '<p class="cloud-tip">输入邮箱获取 6 位验证码即可登录或注册，用于在多台设备间同步你的账本。</p>';
+    const tabHtml =
+      '<div class="auth-tabs">' +
+      '<button type="button" class="auth-tab' + (tab === 'otp' ? ' on' : '') + '" data-auth="otp" onclick="Cloud.openAuth(\'\', \'otp\')">验证码登录</button>' +
+      '<button type="button" class="auth-tab' + (tab === 'password' ? ' on' : '') + '" data-auth="password" onclick="Cloud.openAuth(\'\', \'password\')">密码登录</button>' +
+      '</div>';
 
-    sheet(
-      '云端账号登录 / 注册',
-      '<form class="pref-sheet" onsubmit="Cloud.verifyOtp(event)">' +
+    const inviteBlock =
+      '<div id="cloud-invite-wrap"' + (needInviteHint ? '' : ' hidden') + '>' +
+      '<label>邀请码' + (state.registrationMode === 'invite_only' ? '（首次注册必填）' : '（选填）') +
+      '<input id="cloud-invite" name="invite" type="text" autocomplete="off" placeholder="例如 AB3D-7K9P" value="' + esc(inviteVal) + '"></label>' +
+      '</div>';
+
+    let bodyHtml;
+    let formHandler;
+
+    if (tab === 'password') {
+      formHandler = 'Cloud.submitPassword(event)';
+      const tip =
+        state.registrationMode === 'invite_only'
+          ? '<p class="cloud-tip warn">首次使用请填邀请码并自行设置密码；已注册过的账号直接输入邮箱和密码。</p>'
+          : '<p class="cloud-tip">首次使用会自动按你填的密码注册；已注册过的账号直接登录。</p>';
+      bodyHtml =
+        tip +
+        '<label>邮箱地址<input id="cloud-email" name="email" type="email" required autocomplete="username" placeholder="例如 teacher@example.com"></label>' +
+        inviteBlock +
+        '<label>密码<input id="cloud-password" name="password" type="password" required autocomplete="current-password" minlength="8" placeholder="至少 8 位"></label>' +
+        '<button type="submit" id="cloud-submit" class="pref-primary">登录 / 注册</button>' +
+        '<p class="cloud-tip">忘记密码请联系管理员重置。也可以切到「验证码登录」试试。</p>';
+    } else {
+      formHandler = 'Cloud.verifyOtp(event)';
+      const tipHtml =
+        state.registrationMode === 'invite_only'
+          ? '<p class="cloud-tip warn">新用户需填写邀请码才能注册；已注册过的账号直接输入邮箱验证码登录即可。</p>'
+          : '<p class="cloud-tip">输入邮箱获取 6 位验证码即可登录或注册，用于在多台设备间同步你的账本。</p>';
+      bodyHtml =
         tipHtml +
         '<label>邮箱地址<input id="cloud-email" name="email" type="email" required autocomplete="email" placeholder="例如 teacher@example.com"></label>' +
-        '<div id="cloud-invite-wrap"' + (needInviteHint ? '' : ' hidden') + '>' +
-        '<label>邀请码' + (state.registrationMode === 'invite_only' ? '（新用户必填，老用户留空）' : '（选填）') +
-        '<input id="cloud-invite" name="invite" type="text" autocomplete="off" placeholder="例如 AB3D-7K9P" value="' + esc(inviteVal) + '"></label>' +
-        '</div>' +
+        inviteBlock +
         '<label>邮箱验证码<div class="otp-row">' +
         '<input id="cloud-otp" name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="6 位数字验证码">' +
         '<button type="button" id="cloud-send-otp" class="otp-btn" onclick="Cloud.sendOtp()">' + (state.otpCountdown > 0 ? state.otpCountdown + ' 秒后重发' : '发送验证码') + '</button>' +
         '</div></label>' +
         '<button type="submit" id="cloud-submit" class="pref-primary">登录 / 注册</button>' +
-        '</form>'
+        (state.hasPasswordAccountHint ? '' : '');
+    }
+
+    sheet(
+      '云端账号登录 / 注册',
+      '<form class="pref-sheet" onsubmit="' + formHandler + '">' + tabHtml + bodyHtml + '</form>'
     );
     if (state.otpCountdown > 0) {
       const btn = document.getElementById('cloud-send-otp');
       if (btn) btn.disabled = true;
+    }
+  }
+
+  /* 密码登录 / 首次注册：先尝试登录，账号不存在则按密码注册 */
+  async function submitPassword(event) {
+    event.preventDefault();
+    const email = (document.getElementById('cloud-email') || {}).value || '';
+    const password = (document.getElementById('cloud-password') || {}).value || '';
+    const inviteEl = document.getElementById('cloud-invite');
+    const inviteCode = inviteEl ? inviteEl.value.trim() : '';
+
+    if (!email.trim()) return toast('请输入邮箱地址', null, null, 'error');
+    if (!password) return toast('请输入密码', null, null, 'error');
+    if (password.length < 8) return toast('密码至少 8 位', null, null, 'error');
+
+    const btn = document.getElementById('cloud-submit');
+    if (btn) { btn.disabled = true; btn.textContent = '处理中…'; }
+
+    const restore = () => {
+      if (btn) { btn.disabled = false; btn.textContent = '登录 / 注册'; }
+    };
+
+    try {
+      let data;
+      try {
+        // 先按登录处理（已验证过的账号）
+        data = await api('/api/auth/login-password', {
+          method: 'POST',
+          body: JSON.stringify({ email: email.trim(), password }),
+        });
+      } catch (err) {
+        if (err.code === 'NO_PASSWORD_SET') {
+          restore();
+          toast('这个账号还没设置密码，请用「验证码登录」', null, null, 'error');
+          return;
+        }
+        if (err.code !== 'INVALID_CREDENTIALS') throw err;
+
+        // 登录失败，可能是新账号 → 尝试按密码注册
+        try {
+          data = await api('/api/auth/register-password', {
+            method: 'POST',
+            body: JSON.stringify({ email: email.trim(), password, inviteCode }),
+          });
+        } catch (regErr) {
+          restore();
+          if (regErr.code === 'ALREADY_REGISTERED') {
+            toast('邮箱或密码不正确', null, null, 'error');
+          } else if (regErr.code === 'INVITE_REQUIRED' || regErr.code === 'INVALID_INVITE') {
+            toast(regErr.message || '需要有效邀请码', null, null, 'error');
+            state.forceInviteInput = true;
+            openAuth('', 'password');
+          } else {
+            toast(regErr.message || '注册失败', null, null, 'error');
+          }
+          return;
+        }
+      }
+
+      state.user = data.user || null;
+      state.registrationMode = data.registrationMode || state.registrationMode;
+      state.syncStatus = 'idle';
+      closeSheet();
+      clearInviteFromUrl();
+      render();
+      toast(data.isNewUser ? '注册成功，已自动登录' : '登录成功');
+      await reconcile({ silent: false });
+    } catch (err) {
+      restore();
+      if (!handleSessionRevoked(err)) {
+        toast(err.message || '操作失败，请稍后重试', null, null, 'error');
+      }
     }
   }
 
@@ -671,9 +776,17 @@
     const u = state.adminUsers.find(item => item.id === userId);
     if (!u) return;
     const isBlocked = u.status === 'blocked';
+    // 重置密码对所有账号可用（管理员自己忘了密码也能救）
+    const resetBtn =
+      '<div class="pref-actions">' +
+      '<button type="button" onclick="Cloud.confirmResetPassword(\'' + esc(u.id) + '\')">' +
+      (u.hasPassword ? '重置密码' : '设置密码') +
+      '</button></div>';
+
     const actionsHtml = u.isSelf || u.isAdmin
-      ? '<p class="cloud-tip">管理员账号受保护，不能在此处拉黑或删除。</p>'
-      : '<div class="pref-actions">' +
+      ? resetBtn + '<p class="cloud-tip">管理员账号受保护，不能在此处拉黑或删除。</p>'
+      : resetBtn +
+        '<div class="pref-actions">' +
         '<button type="button" class="' + (isBlocked ? '' : 'cloud-btn-warn') + '" onclick="Cloud.confirmBlock(\'' + esc(u.id) + '\',' + (!isBlocked) + ')">' + (isBlocked ? '解除拉黑' : '拉黑账号') + '</button>' +
         '<button type="button" class="cloud-btn-danger" onclick="Cloud.confirmDelete(\'' + esc(u.id) + '\')">删除账号</button>' +
         '</div>' +
@@ -688,11 +801,54 @@
         '<div class="user-detail-row"><span>注册时间</span><b>' + esc(fmtTime(u.createdAt)) + '</b></div>' +
         '<div class="user-detail-row"><span>最近登录</span><b>' + esc(fmtTime(u.lastLoginAt)) + '</b></div>' +
         '<div class="user-detail-row"><span>使用邀请码</span><b>' + esc(u.invitedByCode || '无') + '</b></div>' +
+        '<div class="user-detail-row"><span>登录方式</span><b>' + (u.hasPassword ? '密码 + 验证码' : '仅验证码') + '</b></div>' +
         '<div class="user-detail-row"><span>云端账本同步</span><b>' + esc(fmtTime(u.ledgerUpdatedAt)) + '</b></div>' +
         '</div>' +
         actionsHtml +
         '</div>'
     );
+  }
+
+  function confirmResetPassword(userId) {
+    const u = state.adminUsers.find(item => item.id === userId);
+    if (!u) return;
+    sheet(
+      '重置密码',
+      '<div class="pref-sheet">' +
+        '<p><b>' + esc(u.email) + '</b></p>' +
+        '<p>系统会生成一个临时密码，请把它转告给对方。设置后该账号在所有设备上会被登出，需要重新输入新密码登录。</p>' +
+        '<p class="cloud-tip">对方的云端账本不会受影响。</p>' +
+        '<div class="pref-actions">' +
+        '<button type="button" onclick="Cloud.openUserSheet(\'' + esc(u.id) + '\')">返回</button>' +
+        '<button type="button" class="pref-primary" onclick="Cloud.execResetPassword(\'' + esc(u.id) + '\')">生成临时密码</button>' +
+        '</div></div>'
+    );
+  }
+
+  async function execResetPassword(userId) {
+    try {
+      const res = await api('/api/admin/users/' + encodeURIComponent(userId), {
+        method: 'PATCH',
+        body: JSON.stringify({ action: 'reset-password' }),
+      });
+      const temp = res.tempPassword || '';
+      sheet(
+        '临时密码已生成',
+        '<div class="pref-sheet">' +
+          '<p>请把这串密码转告给 <b>' + esc(res.email || '') + '</b>：</p>' +
+          '<div class="invite-highlight"><div class="invite-code-big">' + esc(temp) + '</div></div>' +
+          '<p class="cloud-tip">对方用它登录后，建议在「我的」里自行修改。这串密码只显示这一次，关掉后就看不到了。</p>' +
+          '<div class="pref-actions">' +
+          '<button type="button" onclick="Cloud.copyText(\'' + esc(temp) + '\', \'已复制临时密码\')">复制密码</button>' +
+          '<button type="button" class="pref-primary" onclick="closeSheet()">知道了</button>' +
+          '</div></div>'
+      );
+      loadAdmin(false);
+    } catch (err) {
+      if (!handleSessionRevoked(err)) {
+        toast(err.message || '重置失败，请稍后重试', null, null, 'error');
+      }
+    }
   }
 
   function confirmBlock(userId, shouldBlock) {
@@ -975,6 +1131,7 @@
     openAuth,
     sendOtp,
     verifyOtp,
+    submitPassword,
     confirmLogout,
     logout,
     syncNow,
@@ -984,6 +1141,8 @@
     createInvite,
     revokeInvite,
     openUserSheet,
+    confirmResetPassword,
+    execResetPassword,
     confirmBlock,
     execBlock,
     confirmDelete,

@@ -1,4 +1,13 @@
-import { errorJson, isAdminEmail, json, readJson, requireAdmin } from '../../../../server/core.js';
+import {
+  errorJson,
+  generateTempPassword,
+  hashPassword,
+  isAdminEmail,
+  json,
+  readJson,
+  requireAdmin,
+  validatePassword,
+} from '../../../../server/core.js';
 
 export async function onRequestPatch({ request, env, params }) {
   const auth = await requireAdmin(request, env);
@@ -8,8 +17,9 @@ export async function onRequestPatch({ request, env, params }) {
   if (!targetId) return errorJson('缺少用户 ID', 400, 'MISSING_ID');
 
   const body = await readJson(request);
-  if (!body || !['block', 'unblock'].includes(body.action)) {
-    return errorJson('操作参数有误（仅支持 block / unblock）', 400, 'INVALID_ACTION');
+  const allowed = ['block', 'unblock', 'reset-password', 'set-password'];
+  if (!body || !allowed.includes(body.action)) {
+    return errorJson('操作参数有误（支持 block / unblock / reset-password / set-password）', 400, 'INVALID_ACTION');
   }
 
   const target = await env.DB.prepare('SELECT id, email, status FROM users WHERE id = ?')
@@ -17,8 +27,41 @@ export async function onRequestPatch({ request, env, params }) {
     .first();
   if (!target) return errorJson('找不到该用户', 404, 'USER_NOT_FOUND');
 
-  if (target.id === auth.user.id || isAdminEmail(target.email, env)) {
-    return errorJson('不能拉黑管理员自己的账号', 400, 'CANNOT_MODIFY_ADMIN');
+  // 重置密码允许对自己操作（管理员自己忘了密码），拉黑不行
+  if (body.action !== 'reset-password' && body.action !== 'set-password') {
+    if (target.id === auth.user.id || isAdminEmail(target.email, env)) {
+      return errorJson('不能拉黑管理员自己的账号', 400, 'CANNOT_MODIFY_ADMIN');
+    }
+  }
+
+  // 重置密码：没给密码就生成一个临时密码返回给管理员
+  if (body.action === 'reset-password' || body.action === 'set-password') {
+    const provided = typeof body.password === 'string' ? body.password : '';
+    const temp = provided || generateTempPassword();
+    const invalid = validatePassword(temp);
+    if (invalid) return errorJson(invalid, 400, 'WEAK_PASSWORD');
+
+    const now = new Date().toISOString();
+    const hash = await hashPassword(temp);
+    await env.DB.prepare(
+      'UPDATE users SET password_hash = ?, password_updated_at = ? WHERE id = ?'
+    )
+      .bind(hash, now, target.id)
+      .run();
+
+    // 改了密码就把旧会话全部作废，避免旧设备继续在线
+    await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(target.id).run();
+
+    return json({
+      ok: true,
+      id: target.id,
+      email: target.email,
+      action: 'reset-password',
+      // 只在没有指定密码时回传临时密码，供管理员转告对方
+      tempPassword: provided ? null : temp,
+      passwordUpdatedAt: now,
+      sessionsRevoked: true,
+    });
   }
 
   const now = new Date().toISOString();
