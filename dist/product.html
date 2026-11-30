@@ -1,0 +1,619 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>简课时 · 产品说明</title>
+  <meta name="description" content="给独立音乐、艺术老师用的课时账本。自动排课、请假不扣课时、补课待办、收缴一目了然。">
+  <meta name="theme-color" content="#3e5cdb">
+  <link rel="icon" href="icon-192.png" type="image/png">
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --ink: #1b2330;
+      --mute: #667085;
+      --line: #e6e9ef;
+      --soft: #eef1f6;
+      --accent: #3e5cdb;
+      --accent-ink: #2a43b5;
+      --accent-soft: #e8edfb;
+      --warn: #9a6700;
+      --warn-soft: #fbf4e6;
+      --danger: #b42318;
+      --danger-soft: #fdecec;
+      --green: #0f7b52;
+      --green-soft: #e6f5ee;
+      --shadow-sm: 0 1px 2px rgba(22,28,40,.05);
+      --shadow-md: 0 4px 16px rgba(22,28,40,.07);
+      --shadow-lg: 0 14px 40px rgba(22,28,40,.10);
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 16px/1.65 "PingFang SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap { width: min(100% - 40px, 980px); margin: 0 auto; }
+    a { color: var(--accent-ink); }
+
+    /* ---------- 顶栏 ---------- */
+    .nav {
+      position: sticky; top: 0; z-index: 50;
+      background: rgba(244,246,248,.86);
+      backdrop-filter: saturate(180%) blur(14px);
+      border-bottom: 1px solid var(--line);
+    }
+    .nav-inner {
+      display: flex; align-items: center; gap: 14px;
+      min-height: 60px;
+    }
+    .brand { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 16px; }
+    .brand svg { width: 30px; height: 30px; border-radius: 9px; }
+    .nav-links { margin-left: auto; display: flex; gap: 4px; flex-wrap: wrap; }
+    .nav-links a {
+      padding: 7px 11px; border-radius: 10px; font-size: 13.5px;
+      color: var(--mute); text-decoration: none; font-weight: 550;
+    }
+    .nav-links a:hover { background: var(--soft); color: var(--ink); }
+
+    /* ---------- 头图 ---------- */
+    .hero { padding: 56px 0 44px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 6px 13px; border-radius: 99px;
+      background: var(--accent-soft); color: var(--accent-ink);
+      font-size: 13px; font-weight: 650;
+    }
+    .hero h1 {
+      font-size: clamp(28px, 5.2vw, 46px);
+      line-height: 1.22; letter-spacing: -.6px;
+      margin: 18px 0 16px; font-weight: 800;
+    }
+    .hero h1 em { font-style: normal; color: var(--accent); }
+    .hero .lead { font-size: clamp(15px, 2.1vw, 18px); color: var(--mute); max-width: 62ch; margin: 0 0 28px; }
+    .hero-actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 13px 24px; border-radius: 13px; border: 1px solid var(--line);
+      background: var(--card); color: var(--ink);
+      font: inherit; font-weight: 650; font-size: 15px;
+      text-decoration: none; cursor: pointer;
+      transition: transform .12s ease, box-shadow .16s ease, background .16s ease;
+    }
+    .btn:hover { transform: translateY(-1px); box-shadow: var(--shadow-md); }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-ink); }
+    .btn-ghost { background: transparent; }
+    .hero-note { font-size: 13px; color: var(--mute); margin-top: 14px; }
+
+    /* ---------- 通用区块 ---------- */
+    section { padding: 46px 0; }
+    .sec-head { margin-bottom: 26px; }
+    .sec-head h2 {
+      font-size: clamp(21px, 3.4vw, 28px); margin: 0 0 8px;
+      letter-spacing: -.3px; font-weight: 750;
+    }
+    .sec-head p { margin: 0; color: var(--mute); max-width: 66ch; }
+
+    /* ---------- 痛点对比 ---------- */
+    .pain-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+    .pain {
+      background: var(--card); border: 1px solid var(--line);
+      border-radius: var(--radius); padding: 20px 22px;
+      box-shadow: var(--shadow-sm);
+    }
+    .pain b { display: block; font-size: 15px; margin-bottom: 6px; }
+    .pain .old { color: var(--danger); font-size: 13.5px; display: block; margin-bottom: 9px; }
+    .pain .old::before { content: "以前　"; font-weight: 700; opacity: .8; }
+    .pain .new { color: var(--green); font-size: 13.5px; display: block; }
+    .pain .new::before { content: "现在　"; font-weight: 700; opacity: .8; }
+
+    /* ---------- 功能卡片 ---------- */
+    .feat-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(268px, 1fr)); }
+    .feat {
+      background: var(--card); border: 1px solid var(--line);
+      border-radius: var(--radius); padding: 22px;
+      box-shadow: var(--shadow-sm);
+      transition: transform .15s ease, box-shadow .2s ease;
+    }
+    .feat:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+    .feat-ico {
+      width: 42px; height: 42px; border-radius: 12px;
+      display: grid; place-items: center; margin-bottom: 14px;
+      background: var(--accent-soft); color: var(--accent-ink);
+    }
+    .feat h3 { margin: 0 0 7px; font-size: 16px; font-weight: 700; }
+    .feat p { margin: 0; font-size: 14px; color: var(--mute); }
+    .feat ul { margin: 10px 0 0; padding-left: 18px; font-size: 13.5px; color: var(--mute); }
+    .feat li { margin-bottom: 4px; }
+
+    /* ---------- 规则表 ---------- */
+    .rules {
+      background: var(--card); border: 1px solid var(--line);
+      border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow-sm);
+    }
+    .rule-row {
+      display: grid; grid-template-columns: minmax(120px, 190px) 1fr;
+      gap: 16px; padding: 15px 22px; border-top: 1px solid var(--line);
+      align-items: start;
+    }
+    .rule-row:first-child { border-top: 0; }
+    .rule-row b { font-size: 14px; }
+    .rule-row span { font-size: 14px; color: var(--mute); }
+    .tag {
+      display: inline-block; padding: 2px 8px; border-radius: 7px;
+      font-size: 12px; font-weight: 650; margin-left: 6px; vertical-align: 1px;
+    }
+    .tag-no { background: var(--green-soft); color: var(--green); }
+    .tag-yes { background: var(--warn-soft); color: var(--warn); }
+
+    /* ---------- 适用人群 ---------- */
+    .audience { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(258px, 1fr)); }
+    .aud {
+      background: var(--card); border: 1px solid var(--line);
+      border-radius: var(--radius); padding: 22px; box-shadow: var(--shadow-sm);
+    }
+    .aud-fits { border-left: 4px solid var(--accent); }
+    .aud-not { border-left: 4px solid var(--line); }
+    .aud h3 { margin: 0 0 12px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+    .aud ul { margin: 0; padding-left: 19px; font-size: 14px; color: var(--mute); }
+    .aud li { margin-bottom: 7px; }
+
+    /* ---------- FAQ ---------- */
+    details {
+      background: var(--card); border: 1px solid var(--line);
+      border-radius: 14px; padding: 0; margin-bottom: 10px;
+      box-shadow: var(--shadow-sm); overflow: hidden;
+    }
+    details[open] { box-shadow: var(--shadow-md); }
+    summary {
+      padding: 16px 20px; cursor: pointer; font-weight: 650; font-size: 15px;
+      list-style: none; display: flex; align-items: center; gap: 10px;
+    }
+    summary::-webkit-details-marker { display: none; }
+    summary::after {
+      content: "+"; margin-left: auto; font-size: 20px; font-weight: 400;
+      color: var(--mute); transition: transform .18s ease;
+    }
+    details[open] summary::after { transform: rotate(45deg); }
+    .faq-body { padding: 0 20px 18px; font-size: 14px; color: var(--mute); }
+    .faq-body p { margin: 0 0 9px; }
+    .faq-body p:last-child { margin-bottom: 0; }
+    .faq-body code {
+      background: var(--soft); padding: 2px 6px; border-radius: 6px;
+      font-size: 13px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .faq-body ol, .faq-body ul { margin: 8px 0 10px; padding-left: 20px; }
+    .faq-body li { margin-bottom: 5px; }
+
+    /* ---------- 开始使用 ---------- */
+    .start {
+      background: linear-gradient(150deg, #2f49c4 0%, #3e5cdb 46%, #5069dd 100%);
+      border-radius: 24px; padding: 42px 34px; color: #fff;
+      box-shadow: var(--shadow-lg);
+    }
+    .start h2 { margin: 0 0 10px; font-size: clamp(21px, 3.4vw, 27px); letter-spacing: -.3px; }
+    .start p { margin: 0 0 24px; opacity: .9; max-width: 58ch; font-size: 15px; }
+    .steps { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin-bottom: 26px; }
+    .step { background: rgba(255,255,255,.11); border-radius: 14px; padding: 16px 18px; }
+    .step-n {
+      width: 24px; height: 24px; border-radius: 50%; background: rgba(255,255,255,.9);
+      color: var(--accent-ink); font-size: 13px; font-weight: 800;
+      display: grid; place-items: center; margin-bottom: 9px;
+    }
+    .step b { display: block; font-size: 14.5px; margin-bottom: 4px; }
+    .step span { font-size: 13px; opacity: .86; }
+    .start .btn-primary { background: #fff; color: var(--accent-ink); border-color: #fff; }
+    .start .btn-primary:hover { background: #f0f3ff; }
+    .start .btn-ghost { color: #fff; border-color: rgba(255,255,255,.42); }
+    .start .btn-ghost:hover { background: rgba(255,255,255,.12); }
+
+    /* ---------- 页脚 ---------- */
+    footer {
+      padding: 34px 0 46px; border-top: 1px solid var(--line);
+      margin-top: 30px; font-size: 13px; color: var(--mute);
+    }
+    footer .row { display: flex; gap: 18px; flex-wrap: wrap; align-items: center; }
+    footer a { color: var(--mute); text-decoration: none; }
+    footer a:hover { color: var(--ink); }
+
+    /* ---------- 小屏 ---------- */
+    @media (max-width: 620px) {
+      .wrap { width: min(100% - 28px, 980px); }
+      .hero { padding: 38px 0 30px; }
+      section { padding: 34px 0; }
+      .rule-row { grid-template-columns: 1fr; gap: 5px; padding: 14px 18px; }
+      .start { padding: 30px 22px; border-radius: 20px; }
+      .nav-links { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="wrap nav-inner">
+    <div class="brand">
+      <svg viewBox="0 0 40 40" aria-hidden="true">
+        <rect width="40" height="40" rx="13" fill="#3e5cdb"></rect>
+        <path d="M10 11l9 3v17l-9-4zm11 3 9-4v17l-9 4z" fill="#f4f6ff"/>
+        <path d="m13 8 8 3 7-3" fill="none" stroke="#c5d0ff" stroke-width="2"/>
+      </svg>
+      简课时
+    </div>
+    <div class="nav-links">
+      <a href="#why">为什么做</a>
+      <a href="#features">功能</a>
+      <a href="#rules">课时规则</a>
+      <a href="#audience">适合谁</a>
+      <a href="#faq">常见问题</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <span class="pill">正在小范围试用 · 邀请制</span>
+    <h1>别再拿微信收藏夹<br><em>记账了</em>。</h1>
+    <p class="lead">
+      简课时是给独立执教的音乐、艺术老师做的课时账本。固定课自动出现，请假自动判断扣不扣课时，补课不会漏，谁还欠几节课一眼看得到。
+    </p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="#start">了解怎么开始</a>
+      <a class="btn btn-ghost" href="demo.html">先看看演示版</a>
+    </div>
+    <p class="hero-note">演示版用的是虚构学生，随便点不会影响你的真实账本。</p>
+  </div>
+</header>
+
+<section id="why">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>现在的用法，通常是这样</h2>
+      <p>课时账不难，难在它每周都在变，而且一变就要重新算。</p>
+    </div>
+    <div class="pain-grid">
+      <div class="pain">
+        <b>排课</b>
+        <span class="old">写在纸上或微信里，每周重新想一遍</span>
+        <span class="new">设一次固定课，之后每周同一天自己出现</span>
+      </div>
+      <div class="pain">
+        <b>请假</b>
+        <span class="old">忘记这节扣没扣，学生问起来说不清</span>
+        <span class="new">按提前 / 当天 / 老师取消自动判断，并记入待补</span>
+      </div>
+      <div class="pain">
+        <b>补课</b>
+        <span class="old">答应了补课，后来就忘了排</span>
+        <span class="new">请假自动进「待补」，排上了才销掉</span>
+      </div>
+      <div class="pain">
+        <b>学费</b>
+        <span class="old">买了多少节、还剩几节，靠脑记</span>
+        <span class="new">填实收金额，自动按单价折算课时并在低余量时提醒</span>
+      </div>
+      <div class="pain">
+        <b>寒暑假</b>
+        <span class="old">一放假固定课全乱，回来要重排</span>
+        <span class="new">设「暂停固定课」的时段，假期课单独排</span>
+      </div>
+      <div class="pain">
+        <b>对账</b>
+        <span class="old">月底翻聊天记录算收入</span>
+        <span class="new">今日 / 本周 / 本月 / 按学期统计计划课时、已上、请假与实收</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>五个日常页面，覆盖一整周</h2>
+      <p>打开就是今天该做什么，不需要先学一套系统。</p>
+    </div>
+    <div class="feat-grid">
+
+      <article class="feat">
+        <div class="feat-ico">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 11h18"/></svg>
+        </div>
+        <h3>今日</h3>
+        <p>当天要上的课按时间排好，一课一卡。上完点「已上」，请假点「请假」，点错了底部能撤销。</p>
+        <ul>
+          <li>待登记、待补、课时不足集中提醒</li>
+          <li>两节课时间重叠会标出来</li>
+        </ul>
+      </article>
+
+      <article class="feat">
+        <div class="feat-ico">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>
+        </div>
+        <h3>学生</h3>
+        <p>姓名、科目、单节课价、开始记账时还剩多少课时。余量不足的会在列表里标出来，也有单独的筛选。</p>
+        <ul>
+          <li>电话、备注、归档都在一个人名下</li>
+          <li>没排进课表的加课用「消课」直接扣</li>
+        </ul>
+      </article>
+
+      <article class="feat">
+        <div class="feat-ico">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18M9 15h2M13 19h2"/></svg>
+        </div>
+        <h3>课表</h3>
+        <p>给每位学生设一次每周固定时间，之后自动出现在每一周。日视图、周视图、月视图随时切。</p>
+        <ul>
+          <li>批量排课、复制一周到另一周</li>
+          <li>可以生成一段文字课表，复制发给学生</li>
+        </ul>
+      </article>
+
+      <article class="feat">
+        <div class="feat-ico">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 5h16M4 12h16M4 19h10"/></svg>
+        </div>
+        <h3>记录</h3>
+        <p>每一节课、每一笔缴费都在流水里。可按月、按学生筛，也能导出 CSV 拿去做表格。</p>
+        <ul>
+          <li>实收只统计真正收到的钱</li>
+          <li>购买课时按「金额 ÷ 单价」先算好，仍可改</li>
+        </ul>
+      </article>
+
+      <article class="feat">
+        <div class="feat-ico">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 9 19.4a1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 4.6 9a1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>
+        </div>
+        <h3>我的</h3>
+        <p>云端账号、备份恢复、请假规则、学期假期、深色模式、装到手机桌面，都收在这里。</p>
+        <ul>
+          <li>换设备靠 JSON 备份搬账本</li>
+          <li>30 天没备份会在首页提醒</li>
+        </ul>
+      </article>
+
+      <article class="feat">
+        <div class="feat-ico">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M17.5 19a4.5 4.5 0 0 0 .5-9 6 6 0 0 0-11.6-1.6A4 4 0 0 0 6.5 19z"/></svg>
+        </div>
+        <h3>多设备同步</h3>
+        <p>手机记的，电脑上能看到。登录一次云端账号，两边的账本自动对齐。</p>
+        <ul>
+          <li>用邮箱验证码或邮箱+密码登录</li>
+          <li>两边都有数据时会问你选哪一份，不会偷偷覆盖</li>
+        </ul>
+      </article>
+
+    </div>
+  </div>
+</section>
+
+<section id="rules">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>请假扣不扣课时，它替你算</h2>
+      <p>这是最容易算错、也最容易和家长起争议的地方。默认规则如下，其中一条可以在设置里改。</p>
+    </div>
+    <div class="rules">
+      <div class="rule-row">
+        <b>提前请假<span class="tag tag-no">不扣</span></b>
+        <span>上课日之前请假，不扣课时，自动进入「待补」，排上补课才销掉。</span>
+      </div>
+      <div class="rule-row">
+        <b>当天请假<span class="tag tag-yes">默认扣</span></b>
+        <span>默认仍扣课时，不进待补。可在「我的 → 请假与时间重叠」关掉，关掉后不扣并进入待补。</span>
+      </div>
+      <div class="rule-row">
+        <b>老师取消<span class="tag tag-no">不扣</span></b>
+        <span>由你这边取消的课，不扣课时，一并进入待补。</span>
+      </div>
+      <div class="rule-row">
+        <b>假期停课<span class="tag tag-no">不扣</span></b>
+        <span>落在「暂停固定课」时段里的课，不扣课时，也不进入待补。</span>
+      </div>
+      <div class="rule-row">
+        <b>补记过去的请假</b>
+        <span>按「当天请假」的规则处理，避免事后追补造成课时混乱。</span>
+      </div>
+      <div class="rule-row">
+        <b>改期 / 停课</b>
+        <span>只影响被改的那一节，下周的固定时间不受影响。</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="audience">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>它适合谁，不适合谁</h2>
+      <p>说清楚边界，比列一堆功能更有用。</p>
+    </div>
+    <div class="audience">
+      <article class="aud aud-fits">
+        <h3>适合</h3>
+        <ul>
+          <li>一对一或小班授课的独立老师，学生大约在 5～40 人</li>
+          <li>按课时收费，需要记「谁还剩几节课」</li>
+          <li>有每周固定课，也常有请假、补课、调课</li>
+          <li>放寒暑假，假期课需要单独排</li>
+          <li>吉他、钢琴、声乐、美术、书法、口语等都可以用</li>
+        </ul>
+      </article>
+      <article class="aud aud-not">
+        <h3>不适合</h3>
+        <ul>
+          <li>需要家长端、学生自助查课、在线约课的机构</li>
+          <li>按次收费、不需要统计剩余课时</li>
+          <li>多人协作排班、需要财务对账和发票的团队</li>
+          <li>需要自动发短信提醒学生的场景</li>
+        </ul>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>常见问题</h2>
+      <p>下面是试用期里最常被问到的。遇到这里没写的，直接问我就行。</p>
+    </div>
+
+    <details>
+      <summary>换手机或者电脑，数据会丢吗？</summary>
+      <div class="faq-body">
+        <p><b>会，除非你登录了云端账号，或者有 JSON 备份。</b>数据默认存在当前浏览器里，换设备、清缓存、卸载浏览器都会导致本地数据消失。</p>
+        <p>两种做法选一个：</p>
+        <ol>
+          <li>登录云端账号，新设备登录后自动把账本拉下来；</li>
+          <li>在旧设备「我的 → 备份全部数据」下载 JSON，新设备「从备份恢复」。</li>
+        </ol>
+        <p>建议两个都做。云端同步是同步，不是备份——如果同步时选错了方向，云端也会跟着错。</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>装到手机桌面后，数据和浏览器里的一样吗？</summary>
+      <div class="faq-body">
+        <p><b>不一样。这是两个独立的存储空间。</b>手机桌面图标里存的数据，和你在 Safari / Chrome 标签页里存的数据互不相通。</p>
+        <p>正确做法：先在旧的地方备份或确认云端已有账本，装好桌面图标后用同一个邮箱登录，等它把云端账本拉下来。</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>手机上怎么加到桌面？</summary>
+      <div class="faq-body">
+        <p><b>iPhone：</b>必须用 Safari 打开，点底部中间「分享」→ 往下滑找到「添加到主屏幕」→ 右上角「添加」。</p>
+        <p><b>安卓：</b>用 Chrome 打开，右上角菜单 →「安装应用」或「添加到主屏幕」。</p>
+        <p>注意：小米、华为、vivo 等自带浏览器提供的「添加到桌面」通常只是个书签，没有离线能力。功能性不受影响，但体验不如 Chrome 安装的版本。</p>
+        <p>微信、QQ 里点开的链接不能安装，需要先「在浏览器中打开」。</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>为什么发给别人的验证码对方收不到？</summary>
+      <div class="faq-body">
+        <p>试用期用的是免费邮件服务，暂时<b>只能发到我自己的邮箱</b>。所以其他老师不要走「验证码登录」。</p>
+        <p>请用<b>「密码登录」</b>：打开登录弹窗，切到「密码登录」标签页，填邮箱（可以填任意邮箱，包括 QQ 邮箱）和自己的密码，提交后会自动注册并登录。</p>
+        <p>密码不需要收邮件，也不受邮件服务限制，这是目前给其他老师用的推荐方式。</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>忘记密码了怎么办？</summary>
+      <div class="faq-body">
+        <p>试用期没有自助找回，需要联系我。我会在管理后台生成一个临时密码发给你，你用它登录后可以继续使用。</p>
+        <p>所以建议：<b>把密码记在手机备忘录里</b>，比事后找回省事。</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>两台设备都改了数据，会不会互相覆盖？</summary>
+      <div class="faq-body">
+        <p><b>不会偷偷覆盖。</b>如果两边都有改动，同步时会弹出「选择要保留的账本」，显示两边各有几名学生，由你决定用哪一份。</p>
+        <p>但要清楚：<b>目前没有自动合并</b>。选了其中一边，另一边的改动就没了。所以尽量不要在两台设备离线状态下同时录入。</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>在电脑上记的课，手机上为什么没看到？</summary>
+      <div class="faq-body">
+        <p>同步发生在「页面打开时」和「本地改动后」，手机切到后台不会自动拉取。</p>
+        <p>在电脑上录完后，手机上的页面<b>彻底关掉再重新打开</b>即可（不是切标签，是关掉）。也可以点「我的 → 立即同步」手动触发。</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>CSV 导出的表格能再导回来吗？</summary>
+      <div class="faq-body">
+        <p><b>不能。</b>CSV 只用于拿去 Excel、Numbers 里查看或做统计。要能恢复的备份，请用「备份全部数据」下载的 JSON 文件。</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>寒暑假的课怎么排？</summary>
+      <div class="faq-body">
+        <p>先在「课表 → 时段」添加一个假期时段，勾选「暂停每周固定课」。这样平时那些固定课在假期里不会出现，也不扣课时。</p>
+        <p>假期里要上的课，用「批量排课」或「复制一周」单独排。那些是单次课，不会改掉平时的固定时间。</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>两节课时间撞在一起，会怎样？</summary>
+      <div class="faq-body">
+        <p>卡片上会标出「时间重叠」，<b>只做提醒，不阻止你保存，也不改变扣掉的课时</b>。</p>
+        <p>判断用的一课时长度默认 60 分钟，可以在「我的 → 请假与时间重叠」里改。</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>试用期有什么限制？</summary>
+      <div class="faq-body">
+        <ul>
+          <li>需要我发的<b>邀请码</b>才能注册，一个邀请码对应一个账号；</li>
+          <li>只能通过<b>密码登录</b>，验证码登录暂时只对我自己开放；</li>
+          <li>功能上不限制，可以正常排课、记课时、同步；</li>
+          <li>如果发现 bug 或者想要的用法没有，直接告诉我，改起来很快。</li>
+        </ul>
+      </div>
+    </details>
+
+  </div>
+</section>
+
+<section id="start">
+  <div class="wrap">
+    <div class="start">
+      <h2>开始使用</h2>
+      <p>三步就能用起来。整个界面就是五个页面，点一遍就会了。</p>
+      <div class="steps">
+        <div class="step">
+          <div class="step-n">1</div>
+          <b>拿到邀请码</b>
+          <span>找我要一个邀请链接，一个邀请码对应一个账号。</span>
+        </div>
+        <div class="step">
+          <div class="step-n">2</div>
+          <b>用密码登录</b>
+          <span>打开链接 →「我的」→ 登录 → 切到「密码登录」，填邮箱和密码。</span>
+        </div>
+        <div class="step">
+          <div class="step-n">3</div>
+          <b>先加学生</b>
+          <span>在「学生」里录入姓名、科目、单价和剩余课时，再去「课表」设固定课。</span>
+        </div>
+      </div>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="index.html">打开正式版</a>
+        <a class="btn btn-ghost" href="demo.html">先看演示版</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap row">
+    <span>简课时 · 小范围试用中</span>
+    <span>·</span>
+    <span>数据存在你自己的浏览器与云端账号里</span>
+    <span style="margin-left:auto">
+      <a href="index.html">正式版</a> ·
+      <a href="demo.html">演示版</a>
+    </span>
+  </div>
+</footer>
+
+</body>
+</html>

@@ -50,7 +50,9 @@
       ['余额和实收', '余额 = 初始课时 − 上课和扣课的请假 + 购买课时 + 赠送课时。实收只算缴费记录里的金额，不是单价乘课时。']
     ];
     return '<div class="subhead"><button type="button" class="text-btn" onclick="goBack()">' + icon('chevron-left') + '返回</button><h1>使用说明</h1></div><div class="guide">' +
-      sections.map(([title, text]) => '<section><h2>' + title + '</h2><p>' + text + '</p></section>').join('') + '</div>';
+      sections.map(([title, text]) => '<section><h2>' + title + '</h2><p>' + text + '</p></section>').join('') +
+      '<section><h2>产品介绍</h2><p>想了解这个工具适合谁用、和其他记账方式比有什么不同，可以打开产品说明页。<br><a class="text-btn" href="product.html" target="_blank" rel="noopener">打开产品说明 →</a></p></section>' +
+      '</div>';
   }
   function askBackup() { showBackupConfirm(); }
 
