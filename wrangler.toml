@@ -16,9 +16,20 @@ binding = "DB"
 database_name = "jiankeshi-db"
 database_id = "9d4b2963-b0ae-4656-865a-1dd54c3bdddc"
 
-# 环境变量请在 Cloudflare Pages 项目的 Settings -> Variables and Secrets 中配置：
-# - RESEND_API_KEY   : 你的 Resend API Key (以 re_ 开头，建议存为 Secret)
-# - RESEND_FROM      : 发件人，例如 简课时 <noreply@你的域名.com>（测试期可用 onboarding@resend.dev）
-# - ADMIN_EMAILS     : 管理员邮箱，多个用英文逗号隔开，例如 teacher@example.com
-# - SESSION_SECRET   : 任意 32 位以上随机字符串（建议存为 Secret）
-# - DEFAULT_REGISTRATION_MODE : 可选，默认 open（公开注册），也可填 invite_only（仅邀请码可注册）
+# ===== 环境变量怎么放，有一条硬规则 =====
+#
+# Cloudflare Pages 每次 Git 构建都会用本文件覆盖项目设置里的 plain_text 变量。
+# 所以：
+#
+#   敏感项 → 在 Cloudflare 面板配成 Secret（类型必须是 secret_text）
+#            RESEND_API_KEY   你的 Resend API Key（re_ 开头）
+#            ADMIN_EMAILS     管理员邮箱，多个用英文逗号隔开
+#            SESSION_SECRET   32 位以上随机字符串，给验证码和会话加盐
+#
+#   非敏感项 → 写在本文件上面的 [vars] 段
+#            RESEND_FROM      发件人，测试期可用 简课时 <onboarding@resend.dev>
+#
+# 千万不要把非敏感配置只放在面板的明文变量里：下次构建会被清空。
+# （这个坑实际发生过一次，ADMIN_EMAILS 被清空导致管理页入口消失）
+#
+# 可选：DEFAULT_REGISTRATION_MODE  默认 open，也可填 invite_only

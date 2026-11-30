@@ -26,6 +26,11 @@
     authTab: 'otp', // 'otp' | 'password'
   };
 
+  // 管理员生成临时密码后暂存于此，供「复制密码」按钮读取。
+  // 不内联进 onclick 的字符串里：密码若含引号会破坏属性，
+  // 而且 esc() 只保证 HTML 安全，不保证 JS 字符串字面量安全。
+  let pendingTempPassword = null;
+
   function fmtTime(iso) {
     if (!iso || !Number.isFinite(Date.parse(iso))) return '从未';
     return new Date(iso).toLocaleString('zh-CN', {
@@ -52,27 +57,46 @@
   // 用来区分「这台设备改的」和「另一台设备改的」。
   const BASELINE_KEY = 'jiankeshi-cloud-baseline-v1';
 
+  /* 基线必须按账号隔离：本地账本是单库（不区分账号），所以基线是唯一
+     能区分「这份数据属于谁」的参照物。换账号时若沿用上一个账号的基线，
+     会把「不同账号的数据」误判成「同一账号的本地改动」。 */
   function getBaseline() {
     try {
       const raw = localStorage.getItem(BASELINE_KEY);
       const parsed = raw ? JSON.parse(raw) : null;
-      return parsed && typeof parsed === 'object' ? parsed : null;
+      if (!parsed || typeof parsed !== 'object') return null;
+      const currentUserId = state.user && state.user.id ? state.user.id : null;
+      // 没有 userId 的老基线、或账号对不上，一律当作「无基线」处理，
+      // 退回按内容比对，宁可多弹一次确认也不误判方向。
+      if (!parsed.userId || !currentUserId || parsed.userId !== currentUserId) return null;
+      return parsed;
     } catch {
       return null;
     }
   }
 
   function setBaseline(cloudUpdatedAt, ledger) {
+    const userId = state.user && state.user.id ? state.user.id : null;
+    if (!userId) return; // 未登录时不留基线
     try {
       localStorage.setItem(
         BASELINE_KEY,
         JSON.stringify({
+          userId,
           cloudUpdatedAt: cloudUpdatedAt || null,
           snapshot: JSON.stringify(ledger || null),
         })
       );
     } catch {
       // 隐私模式或存储已满时忽略，下次退回按内容比对
+    }
+  }
+
+  function clearBaseline() {
+    try {
+      localStorage.removeItem(BASELINE_KEY);
+    } catch {
+      // 忽略：清不掉也不影响正确性，getBaseline 会因 userId 不匹配而失效
     }
   }
 
@@ -545,9 +569,15 @@
           if (regErr.code === 'ALREADY_REGISTERED') {
             toast('邮箱或密码不正确', null, null, 'error');
           } else if (regErr.code === 'INVITE_REQUIRED' || regErr.code === 'INVALID_INVITE') {
-            toast(regErr.message || '需要有效邀请码', null, null, 'error');
+            // 不重渲染弹窗，否则用户刚填的邮箱和密码会被清空。
+            // 与 sendOtp 的处理保持一致：只把邀请码输入框露出来并聚焦。
+            state.registrationMode = 'invite_only';
             state.forceInviteInput = true;
-            openAuth('', 'password');
+            const wrap = document.getElementById('cloud-invite-wrap');
+            if (wrap) wrap.hidden = false;
+            const inviteField = document.getElementById('cloud-invite');
+            if (inviteField) inviteField.focus();
+            toast(regErr.message || '需要有效邀请码，请填写后重试', null, null, 'error');
           } else {
             toast(regErr.message || '注册失败', null, null, 'error');
           }
@@ -678,6 +708,15 @@
     state.user = null;
     state.syncStatus = 'idle';
     state.adminLoaded = false;
+    // 清掉上一个账号的同步基线与内存里拉到的名单，
+    // 避免同浏览器切换账号时残留数据被误用
+    clearBaseline();
+    state.adminUsers = [];
+    state.adminInvites = [];
+    state.adminStats = { total: 0, active: 0, blocked: 0 };
+    state.latestInvite = null;
+    state.lastSyncAt = null;
+    pendingTempPassword = null;
     if (typeof page !== 'undefined' && page === 'admin') {
       page = 'me';
     }
@@ -809,6 +848,19 @@
     );
   }
 
+  async function copyTempPassword() {
+    if (!pendingTempPassword) {
+      toast('临时密码已失效，请重新生成', null, null, 'error');
+      return;
+    }
+    await copyText(pendingTempPassword, '已复制临时密码');
+  }
+
+  function closeTempPassword() {
+    pendingTempPassword = null;
+    closeSheet();
+  }
+
   function confirmResetPassword(userId) {
     const u = state.adminUsers.find(item => item.id === userId);
     if (!u) return;
@@ -832,15 +884,16 @@
         body: JSON.stringify({ action: 'reset-password' }),
       });
       const temp = res.tempPassword || '';
+      pendingTempPassword = temp || null;
       sheet(
         '临时密码已生成',
         '<div class="pref-sheet">' +
           '<p>请把这串密码转告给 <b>' + esc(res.email || '') + '</b>：</p>' +
           '<div class="invite-highlight"><div class="invite-code-big">' + esc(temp) + '</div></div>' +
-          '<p class="cloud-tip">对方用它登录后，建议在「我的」里自行修改。这串密码只显示这一次，关掉后就看不到了。</p>' +
+          '<p class="cloud-tip">对方用它登录后，如需修改密码请联系管理员。这串密码只显示这一次，关掉后就看不到了。</p>' +
           '<div class="pref-actions">' +
-          '<button type="button" onclick="Cloud.copyText(\'' + esc(temp) + '\', \'已复制临时密码\')">复制密码</button>' +
-          '<button type="button" class="pref-primary" onclick="closeSheet()">知道了</button>' +
+          '<button type="button" onclick="Cloud.copyTempPassword()">复制密码</button>' +
+          '<button type="button" class="pref-primary" onclick="Cloud.closeTempPassword()">知道了</button>' +
           '</div></div>'
       );
       loadAdmin(false);
@@ -1143,6 +1196,8 @@
     openUserSheet,
     confirmResetPassword,
     execResetPassword,
+    copyTempPassword,
+    closeTempPassword,
     confirmBlock,
     execBlock,
     confirmDelete,
