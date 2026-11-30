@@ -14,7 +14,7 @@ import {
   readJson,
   sha256Hex,
 } from '../../../server/core.js';
-import { sendOtpEmail } from '../../../server/resend.js';
+import { sendOtpEmail } from '../../../server/mailer.js';
 
 export async function onRequestPost({ request, env }) {
   if (!env || !env.DB) {
