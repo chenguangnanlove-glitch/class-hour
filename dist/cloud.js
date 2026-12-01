@@ -861,6 +861,78 @@
     closeSheet();
   }
 
+  /* 用户自助修改 / 设置密码。
+     已设过密码的账号必须输入当前密码；从未设过密码的账号（早期验证码注册）
+     直接设初始密码即可，当前会话本身就是身份证明。 */
+  function openChangePassword() {
+    if (!state.user) return openAuth();
+    const hasPassword = Boolean(state.user.hasPassword);
+
+    const currentField = hasPassword
+      ? '<label>当前密码<input id="cp-current" type="password" required autocomplete="current-password" placeholder="输入现在使用的密码"></label>'
+      : '';
+
+    const tip = hasPassword
+      ? '<p class="cloud-tip">修改成功后，其他设备上的登录会被退出，这台设备保持登录。</p>'
+      : '<p class="cloud-tip">你的账号是早期用验证码注册的，还没有密码。设置后可以用「邮箱 + 密码」登录。</p>';
+
+    sheet(
+      hasPassword ? '修改密码' : '设置密码',
+      '<form class="pref-sheet" onsubmit="Cloud.submitChangePassword(event)">' +
+        tip +
+        currentField +
+        '<label>新密码<input id="cp-new" type="password" required autocomplete="new-password" minlength="8" placeholder="至少 8 位"></label>' +
+        '<label>确认新密码<input id="cp-confirm" type="password" required autocomplete="new-password" minlength="8" placeholder="再输入一次"></label>' +
+        '<button type="submit" id="cp-submit" class="pref-primary">' + (hasPassword ? '确认修改' : '设置密码') + '</button>' +
+        '</form>'
+    );
+  }
+
+  async function submitChangePassword(event) {
+    event.preventDefault();
+    const hasPassword = Boolean(state.user && state.user.hasPassword);
+    const currentEl = document.getElementById('cp-current');
+    const newEl = document.getElementById('cp-new');
+    const confirmEl = document.getElementById('cp-confirm');
+
+    const currentPassword = currentEl ? currentEl.value : '';
+    const newPassword = newEl ? newEl.value : '';
+    const confirmPassword = confirmEl ? confirmEl.value : '';
+
+    if (hasPassword && !currentPassword) {
+      return toast('请输入当前密码', null, null, 'error');
+    }
+    if (!newPassword) return toast('请输入新密码', null, null, 'error');
+    if (newPassword.length < 8) return toast('密码至少 8 位', null, null, 'error');
+    if (newPassword !== confirmPassword) return toast('两次输入的新密码不一致', null, null, 'error');
+    if (hasPassword && newPassword === currentPassword) {
+      return toast('新密码和当前密码相同', null, null, 'error');
+    }
+
+    const btn = document.getElementById('cp-submit');
+    if (btn) { btn.disabled = true; btn.textContent = '处理中…'; }
+
+    try {
+      const res = await api('/api/auth/change-password', {
+        method: 'POST',
+        body: JSON.stringify(
+          hasPassword ? { currentPassword, newPassword } : { newPassword }
+        ),
+      });
+      if (state.user) state.user.hasPassword = true;
+      closeSheet();
+      render();
+      toast(res.message || '密码已更新');
+    } catch (err) {
+      if (btn) { btn.disabled = false; btn.textContent = hasPassword ? '确认修改' : '设置密码'; }
+      if (err.code === 'INVALID_CREDENTIALS') {
+        toast('当前密码不正确', null, null, 'error');
+      } else if (!handleSessionRevoked(err)) {
+        toast(err.message || '操作失败，请稍后重试', null, null, 'error');
+      }
+    }
+  }
+
   function confirmResetPassword(userId) {
     const u = state.adminUsers.find(item => item.id === userId);
     if (!u) return;
@@ -890,7 +962,7 @@
         '<div class="pref-sheet">' +
           '<p>请把这串密码转告给 <b>' + esc(res.email || '') + '</b>：</p>' +
           '<div class="invite-highlight"><div class="invite-code-big">' + esc(temp) + '</div></div>' +
-          '<p class="cloud-tip">对方用它登录后，如需修改密码请联系管理员。这串密码只显示这一次，关掉后就看不到了。</p>' +
+          '<p class="cloud-tip">对方用它登录后，建议在「我的 → 修改密码」里自行改掉。这串密码只显示这一次，关掉后就看不到了。</p>' +
           '<div class="pref-actions">' +
           '<button type="button" onclick="Cloud.copyTempPassword()">复制密码</button>' +
           '<button type="button" class="pref-primary" onclick="Cloud.closeTempPassword()">知道了</button>' +
@@ -1172,6 +1244,12 @@
       (state.user.isAdmin
         ? rowFn('shield', '管理页（用户与邀请码）', '查看注册登录名单、生成邀请码、拉黑删除与注册开关', 'openAdmin()')
         : '') +
+      rowFn(
+        'shield',
+        state.user.hasPassword ? '修改密码' : '设置密码',
+        state.user.hasPassword ? '需要先输入当前密码' : '当前账号还没有密码',
+        'Cloud.openChangePassword()'
+      ) +
       rowFn('logout', '退出云端登录', '只退出云端同步，不会清除本机账本', 'Cloud.confirmLogout()') +
       '</section>'
     );
@@ -1194,6 +1272,8 @@
     createInvite,
     revokeInvite,
     openUserSheet,
+    openChangePassword,
+    submitChangePassword,
     confirmResetPassword,
     execResetPassword,
     copyTempPassword,
