@@ -47,7 +47,8 @@
       ['待登记', '已经过去、还没点已上或请假的课，出现在今日顶部，标题就是「待登记」。这个数字不是今天要上的课。'],
       ['学期和假期', '在课表的「时段」里添加日期。学期不暂停，每周固定课照常。寒假、暑假可以暂停每周固定课。假期如果仍要上课，用批量排课或复制一周，这是另外加的单次课。'],
       ['备份', '学生、课表和缴费只在这台浏览器里。换浏览器、换网址或清除网站数据会丢掉。在「我的」里导出 JSON，存到自己的网盘或电脑。覆盖更新网页不会清空这本账。正式课本和演示课本是分开的两本账。'],
-      ['余额和实收', '余额 = 初始课时 − 上课和扣课的请假 + 购买课时 + 赠送课时。实收只算缴费记录里的金额，不是单价乘课时。']
+      ['机构按次记薪', '在「学生」页切到「机构」，1 家机构建 1 个账户即可。平时上课点「记课」累加待结节数，发薪时点「结算工资」一键入账并支持改到上月末。机构课也可以加进每周固定课，留空时间只排机构名和节数。'],
+      ['余额和实收', '私教余额 = 初始课时 − 上课和扣课的请假 + 购买课时 + 赠送课时；机构待结 = 累计记课 − 已结算节数。实收只算实际入账金额，不是单价乘课时。']
     ];
     return '<div class="subhead"><button type="button" class="text-btn" onclick="goBack()">' + icon('chevron-left') + '返回</button><h1>使用说明</h1></div><div class="guide">' +
       sections.map(([title, text]) => '<section><h2>' + title + '</h2><p>' + text + '</p></section>').join('') +
@@ -100,14 +101,17 @@
     const blank = () => Array(header.length).fill('');
     const rows = [header];
     state.students.forEach(student => {
+      const agency = Engine.isAgency(student);
       const line = blank();
-      line.splice(0, 16, '学生', student.id, student.name, student.subject, student.archived ? '是' : '否', student.price, student.initial, Store.balance(state, student.id), student.contact, '', '', '', '', '', '', student.note);
+      const balVal = agency ? Store.pending(state, student.id).units : Store.balance(state, student.id);
+      line.splice(0, 16, agency ? '机构' : '学生', student.id, student.name, student.subject, student.archived ? '是' : '否', student.price, student.initial, balVal, student.contact, '', '', '', '', '', '', student.note);
       rows.push(line);
     });
     state.records.slice().sort((a, b) => a.date.localeCompare(b.date)).forEach(record => {
       const student = lookup.get(record.sid);
+      const agency = Engine.isAgency(student);
       const lesson = record.type === 'lesson';
-      const kind = lesson ? (record.reason === 'leave' ? '当日请假扣课' : '上课') : '缴费/赠课';
+      const kind = agency ? (lesson ? '机构记课' : '工资结算') : (lesson ? (record.reason === 'leave' ? '当日请假扣课' : '上课') : '缴费/赠课');
       const line = blank();
       line.splice(0, 16, kind, record.sid, student.name, student.subject, '', '', '', '', '', record.id, record.date, lesson ? record.units : '', lesson ? '' : record.units, lesson ? '' : record.gift, lesson ? '' : record.amount, record.note);
       rows.push(line);

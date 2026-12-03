@@ -136,6 +136,11 @@
     if (settings.theme !== 'light' && settings.theme !== 'dark') settings.theme = 'light';
     if (typeof settings.sameDayConsumes !== 'boolean') settings.sameDayConsumes = true;
     if (!Number.isFinite(settings.minutesPerUnit)) settings.minutesPerUnit = 60;
+    if (Array.isArray(state.students)) {
+      state.students.forEach(student => {
+        if (student && typeof student === 'object' && student.billing !== 'postpaid') student.billing = 'prepaid';
+      });
+    }
     if (Array.isArray(state.records)) {
       state.records.forEach(record => {
         if (record && typeof record === 'object' && record.reason == null) record.reason = '';
@@ -179,6 +184,7 @@
     state.students.forEach((student, index) => {
       fail(student && isId(student.id) && !studentIds.has(student.id) && isText(student.name, 200) && student.name.trim() &&
         isText(student.subject, 200) && validNumber(student.price) && validNumber(student.initial) &&
+        (student.billing === 'prepaid' || student.billing === 'postpaid') &&
         isText(student.contact) && isText(student.note) && typeof student.archived === 'boolean',
         '第 ' + (index + 1) + ' 位学生的资料格式有误或编号重复。');
       studentIds.add(student.id);
@@ -219,7 +225,7 @@
       const message = '第 ' + (index + 1) + ' 条固定课的学生、星期或时间有误。';
       fail(slot && isId(slot.id) && !scheduleIds.has(slot.id) && studentIds.has(slot.sid) &&
         Number.isInteger(slot.weekday) && slot.weekday >= 1 && slot.weekday <= 7 &&
-        validTime(slot.time) && validNumber(slot.units) && slot.units > 0 &&
+        (slot.time === '' || validTime(slot.time)) && validNumber(slot.units) && slot.units > 0 &&
         typeof slot.active === 'boolean' && isText(slot.note, 1000) &&
         (slot.startDate === '' || !!parseDate(slot.startDate)) &&
         (slot.endDate === '' || !!parseDate(slot.endDate)) &&
@@ -233,7 +239,7 @@
     state.occurrences.forEach((item, index) => {
       const message = '第 ' + (index + 1) + ' 节课次的日期、状态或学生有误。';
       fail(item && isId(item.id) && !occurrenceIds.has(item.id) && studentIds.has(item.sid) &&
-        !!parseDate(item.date) && validTime(item.time) && validNumber(item.units) && item.units > 0 &&
+        !!parseDate(item.date) && (item.time === '' || validTime(item.time)) && validNumber(item.units) && item.units > 0 &&
         (item.scheduleId === '' || isId(item.scheduleId)) &&
         (item.origin === 'slot' || item.origin === 'extra') &&
         STATUSES.includes(item.status) && typeof item.consumed === 'boolean' &&
@@ -251,7 +257,7 @@
         fail(item.scheduleId !== '' && !slotKeys.has(key), message);
         slotKeys.add(key);
       }
-      if (item.status === 'rescheduled') fail(!!parseDate(item.rescheduleTo) && validTime(item.rescheduleTime), message);
+      if (item.status === 'rescheduled') fail(!!parseDate(item.rescheduleTo) && (item.rescheduleTime === '' || validTime(item.rescheduleTime)), message);
       if (item.lessonId) {
         const record = state.records.find(row => row.id === item.lessonId);
         fail(record && record.sid === item.sid && record.type === 'lesson', message);
@@ -267,6 +273,10 @@
     return true;
   }
 
+  function isAgency(student) {
+    return !!(student && student.billing === 'postpaid');
+  }
+
   function balance(state, sid) {
     const student = state.students.find(row => row.id === sid);
     if (!student) return 0;
@@ -276,6 +286,40 @@
       hundredths += (record.type === 'lesson' ? -1 : 1) * Math.round(record.units * 100) + Math.round(record.gift * 100);
     }
     return hundredths / 100;
+  }
+
+  function pending(state, sid) {
+    const student = state.students.find(row => row.id === sid);
+    if (!student || student.billing !== 'postpaid') return { units: 0, amount: 0, taught: 0, settled: 0, paidAmount: 0 };
+    let taughtH = 0;
+    let settledH = 0;
+    let paidAmount = 0;
+    for (const record of state.records) {
+      if (record.sid !== sid) continue;
+      if (record.type === 'lesson') {
+        taughtH += Math.round(record.units * 100);
+      } else if (record.type === 'payment') {
+        settledH += Math.round(record.units * 100) + Math.round(record.gift * 100);
+        paidAmount = round2(paidAmount + Number(record.amount || 0));
+      }
+    }
+    const units = Math.max(0, taughtH - settledH) / 100;
+    const amount = round2(units * (Number(student.price) || 0));
+    return { units, amount, taught: taughtH / 100, settled: settledH / 100, paidAmount };
+  }
+
+  function agencySummary(state) {
+    let units = 0;
+    let amount = 0;
+    let count = 0;
+    state.students.forEach(student => {
+      if (student.archived || student.billing !== 'postpaid') return;
+      count += 1;
+      const p = pending(state, student.id);
+      units = round2(units + p.units);
+      amount = round2(amount + p.amount);
+    });
+    return { units, amount, count };
   }
 
   function coveringPeriods(state, date) {
@@ -305,18 +349,21 @@
   }
 
   function present(state, source, virtual) {
-    const student = state.students.find(row => row.id === source.sid) || { name: '未知学生', subject: '', archived: false, price: 0 };
+    const student = state.students.find(row => row.id === source.sid) || { name: '未知学生', subject: '', archived: false, price: 0, billing: 'prepaid' };
     const status = source.status || 'planned';
     const lesson = source.lessonId ? state.records.find(row => row.id === source.lessonId) : null;
+    const billing = student.billing === 'postpaid' ? 'postpaid' : 'prepaid';
     return {
       occurrenceId: virtual ? '' : source.id,
       virtual: !!virtual,
       sid: source.sid,
       studentName: student.name,
       subject: student.subject || '',
+      billing,
       archived: !!student.archived,
       price: Number(student.price) || 0,
       balance: balance(state, source.sid),
+      pending: billing === 'postpaid' ? pending(state, source.sid) : null,
       date: source.date,
       time: source.time,
       units: source.units,
@@ -363,9 +410,9 @@
       if (!student || student.archived) return;
       items.push(present(state, row, false));
     });
-    items.sort((a, b) => a.time.localeCompare(b.time) || a.studentName.localeCompare(b.studentName, 'zh'));
+    items.sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99') || a.studentName.localeCompare(b.studentName, 'zh'));
     const minutesPerUnit = state.settings.minutesPerUnit || 60;
-    const live = items.filter(item => item.status === 'planned' || item.status === 'taught');
+    const live = items.filter(item => (item.status === 'planned' || item.status === 'taught') && item.time);
     for (let i = 0; i < live.length; i += 1) {
       for (let j = i + 1; j < live.length; j += 1) {
         const a = live[i];
@@ -393,6 +440,7 @@
   }
 
   function hasEnded(item, minutesPerUnit, now) {
+    if (!item.time) return false;
     const date = parseDate(item.date);
     const end = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0, 0);
     end.setMinutes(timeToMinutes(item.time) + Number(item.units) * Number(minutesPerUnit));
@@ -405,7 +453,7 @@
     if (item.status === 'leave_same_day') return { tone: 'leave', label: item.consumed ? '当日请假·已扣' : '当日请假' };
     if (item.status === 'teacher_cancel') return { tone: 'stop', label: '老师取消' };
     if (item.status === 'holiday') return { tone: 'stop', label: '假期停课' };
-    if (item.status === 'rescheduled') return { tone: 'stop', label: '已改至 ' + item.rescheduleTo.slice(5) + ' ' + item.rescheduleTime };
+    if (item.status === 'rescheduled') return { tone: 'stop', label: '已改至 ' + item.rescheduleTo.slice(5) + (item.rescheduleTime ? ' ' + item.rescheduleTime : '') };
     const overdue = item.date < todayStr || (item.date === todayStr && hasEnded(item, minutesPerUnit, now));
     if (item.makeupOf) return { tone: 'come', label: overdue ? '补课·待登记' : '补课' };
     if (item.movedFrom) return { tone: 'come', label: overdue ? '改期·待登记' : '改期' };
@@ -623,7 +671,8 @@
   }
 
   function reschedule(state, item, ids) {
-    if (!parseDate(ids.toDate) || !validTime(ids.toTime)) throw new Error('请选择新的日期和时间。');
+    const timeOk = ids.toTime === '' ? item.billing === 'postpaid' : validTime(ids.toTime);
+    if (!parseDate(ids.toDate) || !timeOk) throw new Error('请选择新的日期和时间。');
     if (item.consumed || item.status === 'taught') throw new Error('已扣课时的课不能直接改期，请先撤销。');
     if (item.status === 'rescheduled') throw new Error('这节课已经改过期了。');
     if (item.status !== 'planned') throw new Error('请先撤销当前状态，再改期。');
@@ -772,7 +821,7 @@
       const gift = index === 0 ? 1 : 0;
       state.students.push({
         id: sid, name, subject, price, initial: round2(target + spent - purchased - gift),
-        contact: '', note: '', archived: false
+        billing: 'prepaid', contact: '', note: '', archived: false
       });
       lessons.forEach((ago, n) => {
         state.records.push({
@@ -794,6 +843,14 @@
         });
       }
     });
+    state.students.push({
+      id: 'demo-a0', name: '星海琴行', subject: '机构吉他/尤克里里', price: 80, initial: 0,
+      billing: 'postpaid', contact: '', note: '每月 10 号结上月课时费', archived: false
+    });
+    state.records.push(
+      { id: 'demo-a0-l0', sid: 'demo-a0', type: 'lesson', date: addDays(todayStr, -7), units: 4, gift: 0, amount: 0, note: '周六下午串课', reason: 'class' },
+      { id: 'demo-a0-l1', sid: 'demo-a0', type: 'lesson', date: addDays(todayStr, -3), units: 6, gift: 0, amount: 0, note: '周日全天班', reason: 'class' }
+    );
     const todayWeekday = weekday(todayStr);
     const day = offset => ((todayWeekday - 1 + offset) % 7 + 7) % 7 + 1;
     const weekStart = mondayOf(todayStr);
@@ -804,7 +861,8 @@
       ['demo-sch-4', 'demo-s4', day(-1), '09:30', 1],
       ['demo-sch-2', 'demo-s2', day(1), '16:00', 1],
       ['demo-sch-3', 'demo-s3', day(2), '19:00', 1],
-      ['demo-sch-0b', 'demo-s0', day(3), '19:30', 1]
+      ['demo-sch-0b', 'demo-s0', day(3), '19:30', 1],
+      ['demo-sch-a0', 'demo-a0', day(0), '', 4]
     ].forEach(([id, sid, weekDay, time, units]) => {
       state.schedules.push({
         id, sid, weekday: weekDay, time, units, startDate: weekStart, endDate: '', periodId: '', active: true, note: ''
@@ -847,7 +905,7 @@
   }
 
   return {
-    WEEKDAY_NAMES, fresh, normalize, validate, balance, round2, uid, dateKey, parseDate, addDays,
+    WEEKDAY_NAMES, fresh, normalize, validate, isAgency, balance, pending, agencySummary, round2, uid, dateKey, parseDate, addDays,
     weekday, weekdayName, mondayOf, monthBounds, daysInRange, monthGrid, validTime, timeToMinutes,
     endLabel, generateDay, summarizeDay, hasEnded, describeStatus, unmarked, makeupQueue,
     unlinkedLessons, leavePlan, stats, pauseInfo, itemKey, markTaught, markLeave, markStop,

@@ -163,6 +163,11 @@ h3 { margin: 22px 0 8px; font-size: 13px; font-weight: 650; color: var(--mute); 
 .bal b { font-size: 20px; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
 .amber, .amber small { color: var(--warn); }
 .red, .red small { color: var(--danger); }
+.bal.agency b { color: var(--accent-ink); font-size: 16px; }
+.statgrid-agency { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; padding: 12px 14px; border-radius: 16px; background: var(--accent-soft); color: var(--accent-ink); }
+.statgrid-agency span { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
+.statgrid-agency strong { font-size: 18px; font-variant-numeric: tabular-nums; display: inline-flex; align-items: baseline; gap: 6px; }
+.statgrid-agency small { font-size: 12px; font-weight: 500; opacity: 0.82; }
 .consume, .chips button[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent-soft); padding: 8px 14px; }
 .chips { display: flex; gap: 8px; flex-wrap: wrap; }
 .chips button { padding: 8px 14px; color: var(--mute); background: transparent; }

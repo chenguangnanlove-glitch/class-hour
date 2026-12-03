@@ -13,7 +13,7 @@ const tabs = { today: '今日', students: '学生', timetable: '课表', records
 let page = 'today';
 let backTo = 'today';
 let query = '';
-let archived = false;
+let studentTab = 'active';
 let lowOnly = false;
 let recordMonth = '';
 let recordStudent = '';
@@ -94,7 +94,7 @@ function navigate(next) {
   page = next;
   query = '';
   lowOnly = false;
-  archived = false;
+  studentTab = 'active';
   if (next === 'today') Sched.focusToday();
   render();
   window.scrollTo(0, 0);
@@ -110,7 +110,7 @@ function showLowStudents() {
   closeSheet();
   page = 'students';
   lowOnly = true;
-  archived = false;
+  studentTab = 'active';
   query = '';
   render();
   window.scrollTo(0, 0);
@@ -122,14 +122,23 @@ function balanceWord(balance, threshold) {
   return { cls: '', text: '剩余课时' };
 }
 function studentsPage(state) {
-  return '<div class="titleline"><div><div class="eyedate">在读与归档</div><h1>学生</h1></div><button type="button" class="outline" onclick="openStudent()">' + icon('plus') + '添加学生</button></div>' + roster(state);
+  const addLabel = studentTab === 'agency' ? '添加机构' : '添加学生';
+  return '<div class="titleline"><div><div class="eyedate">私教、机构与归档</div><h1>学生</h1></div><button type="button" class="outline" onclick="openStudent()">' + icon('plus') + addLabel + '</button></div>' + roster(state);
 }
 function roster(state) {
-  const count = state.students.filter(student => student.archived === archived).length;
-  return '<div class="sectionline" id="roster"><h2>' + (archived ? '已归档' : '在读学生') + '</h2><span>' + count + ' 人</span></div>' +
-    '<label class="search" for="student-search">' + icon('search') + '<input id="student-search" name="student-search" type="search" placeholder="搜索学生姓名" aria-label="搜索学生姓名" value="' + esc(query) + '" oninput="query=this.value;updateList()"></label>' +
-    '<div class="chips"><button type="button" onclick="archived=false;render()" aria-pressed="' + !archived + '">在学</button><button type="button" onclick="archived=true;lowOnly=false;render()" aria-pressed="' + archived + '">已归档</button></div>' +
-    (lowOnly ? '<button type="button" class="outline" onclick="lowOnly=false;render()">只看课时不足 · 取消</button>' : '') +
+  const activeCount = state.students.filter(student => !student.archived && !Engine.isAgency(student)).length;
+  const agencyCount = state.students.filter(student => !student.archived && Engine.isAgency(student)).length;
+  const archivedCount = state.students.filter(student => student.archived).length;
+  const heading = studentTab === 'agency' ? '合作机构' : studentTab === 'archived' ? '已归档' : '在读学生';
+  const countText = studentTab === 'agency' ? agencyCount + ' 家' : (studentTab === 'archived' ? archivedCount : activeCount) + ' 人';
+  return '<div class="sectionline" id="roster"><h2>' + heading + '</h2><span>' + countText + '</span></div>' +
+    '<label class="search" for="student-search">' + icon('search') + '<input id="student-search" name="student-search" type="search" placeholder="搜索学生或机构名称" aria-label="搜索学生或机构名称" value="' + esc(query) + '" oninput="query=this.value;updateList()"></label>' +
+    '<div class="chips">' +
+      '<button type="button" onclick="studentTab=\'active\';render()" aria-pressed="' + (studentTab === 'active') + '">在学' + (activeCount ? ' ' + activeCount : '') + '</button>' +
+      '<button type="button" onclick="studentTab=\'agency\';lowOnly=false;render()" aria-pressed="' + (studentTab === 'agency') + '">机构' + (agencyCount ? ' ' + agencyCount : '') + '</button>' +
+      '<button type="button" onclick="studentTab=\'archived\';lowOnly=false;render()" aria-pressed="' + (studentTab === 'archived') + '">已归档' + (archivedCount ? ' ' + archivedCount : '') + '</button>' +
+    '</div>' +
+    (lowOnly ? '<button type="button" class="outline" style="margin-top:8px" onclick="lowOnly=false;render()">只看课时不足 · 取消</button>' : '') +
     '<div id="list">' + studentRows(state) + '</div>';
 }
 function updateList() {
@@ -137,17 +146,34 @@ function updateList() {
   if (list) list.innerHTML = studentRows(Store.get());
 }
 function studentRows(state) {
-  const rows = state.students.filter(student => student.archived === archived && student.name.includes(query) && (!lowOnly || Store.balance(state, student.id) <= state.settings.threshold));
+  const rows = state.students.filter(student => {
+    if (studentTab === 'archived') { if (!student.archived) return false; }
+    else if (studentTab === 'agency') { if (student.archived || !Engine.isAgency(student)) return false; }
+    else { if (student.archived || Engine.isAgency(student)) return false; }
+    if (query && !student.name.includes(query)) return false;
+    if (lowOnly && (Engine.isAgency(student) || Store.balance(state, student.id) > state.settings.threshold)) return false;
+    return true;
+  });
   if (!rows.length) {
-    const title = query ? '没有找到这位学生' : lowOnly ? '没有课时不足的学生' : archived ? '没有归档的学生' : '还没有学生';
-    const help = !query && !lowOnly && !archived ? '<p>先记下姓名和剩下的课时。</p><button type="button" class="btn-solid" onclick="openStudent()">添加第一位学生</button>' : '';
+    const title = query ? '没有找到匹配项' : lowOnly ? '没有课时不足的学生' : studentTab === 'agency' ? '还没有合作机构' : studentTab === 'archived' ? '没有归档记录' : '还没有学生';
+    const help = !query && !lowOnly && studentTab !== 'archived'
+      ? (studentTab === 'agency'
+        ? '<p>1 家机构建 1 个账户，按次记课、月底一键结算工资。</p><button type="button" class="btn-solid" onclick="openStudent(null,\'postpaid\')">添加第一家机构</button>'
+        : '<p>先记下姓名和剩下的课时。</p><button type="button" class="btn-solid" onclick="openStudent()">添加第一位学生</button>')
+      : '';
     return '<div class="empty"><span class="empty-mark">' + icon('students') + '</span><b>' + title + '</b>' + help + '</div>';
   }
   return rows.map(student => {
-    const balance = Store.balance(state, student.id);
-    const word = balanceWord(balance, state.settings.threshold);
     const recent = state.records.filter(record => record.sid === student.id && record.type === 'lesson' && record.reason !== 'leave').map(record => record.date).sort().pop();
     const tone = (student.name.codePointAt(0) || 0) % 4;
+    if (Engine.isAgency(student)) {
+      const p = Store.pending(state, student.id);
+      const mainText = p.units > 0 ? '待结 ' + money(p.units) + ' 节' : '已结清';
+      const subText = p.units > 0 ? '约 ¥' + money(p.amount) : (p.paidAmount > 0 ? '已结 ¥' + money(p.paidAmount) : '¥' + money(student.price) + '/节');
+      return '<div class="student"><button type="button" class="identity" onclick="openProfile(\'' + student.id + '\')"><span class="avatar tone' + tone + '">' + esc(Array.from(student.name)[0]) + '</span><span class="person"><b>' + esc(student.name) + '</b><small>' + esc(student.subject || '机构课') + ' · ¥' + money(student.price) + '/节' + (recent ? ' · ' + recent.slice(5).replace('-', '/') + ' 记课' : '') + '</small></span></button><div class="bal ' + (p.units > 0 ? 'agency' : '') + '"><b>' + mainText + '</b><small>' + subText + '</small></div>' + (!student.archived ? '<button type="button" class="consume" onclick="openEntry(\'' + student.id + '\',\'lesson\')">记课</button>' : '') + '</div>';
+    }
+    const balance = Store.balance(state, student.id);
+    const word = balanceWord(balance, state.settings.threshold);
     return '<div class="student"><button type="button" class="identity" onclick="openProfile(\'' + student.id + '\')"><span class="avatar tone' + tone + '">' + esc(Array.from(student.name)[0]) + '</span><span class="person"><b>' + esc(student.name) + '</b><small>' + esc(student.subject || '未填科目') + ' · ' + (recent ? recent.slice(5).replace('-', '/') + ' 上课' : '暂无上课记录') + '</small></span></button><div class="bal ' + word.cls + '"><b>' + money(balance) + '</b><small>' + word.text + '</small></div>' + (!student.archived ? '<button type="button" class="consume" onclick="openEntry(\'' + student.id + '\',\'lesson\')">消课</button>' : '') + '</div>';
   }).join('');
 }
@@ -158,16 +184,21 @@ function historyPage(state) {
     const heading = record.date === last ? '' : '<h3>' + record.date + '</h3>';
     last = record.date;
     const student = state.students.find(item => item.id === record.sid);
+    const agency = Engine.isAgency(student);
     const leave = record.type === 'lesson' && record.reason === 'leave';
-    const label = record.type === 'payment' ? '缴费续课' : leave ? '当日请假扣课' : '上课记录';
+    const label = agency
+      ? (record.type === 'payment' ? '工资结算' : '机构记课')
+      : (record.type === 'payment' ? '缴费续课' : leave ? '当日请假扣课' : '上课记录');
     const note = (record.note || '').trim();
     const repeated = !note || note === label || note === '当日请假（扣课时）' || note === '当日请假扣课' || (leave && /当日请假/.test(note));
-    const value = record.type === 'lesson' ? '−' + money(record.units) + ' 课时' : '¥' + money(record.amount) + ' · +' + money(record.units + record.gift) + ' 课时';
+    const value = agency
+      ? (record.type === 'lesson' ? '+' + money(record.units) + ' 课时' : '¥' + money(record.amount) + ' · 结 ' + money(record.units) + ' 课时')
+      : (record.type === 'lesson' ? '−' + money(record.units) + ' 课时' : '¥' + money(record.amount) + ' · +' + money(record.units + record.gift) + ' 课时');
     return heading + '<button type="button" class="record" onclick="openEntry(\'' + record.sid + '\',\'' + record.type + '\',\'' + record.id + '\')"><span class="record-who">' + icon(leave ? 'leave' : record.type === 'payment' ? 'wallet' : 'taught') + '<span><strong>' + esc(student ? student.name : '未知学生') + '</strong><small>' + label + (repeated ? '' : ' · ' + esc(note)) + '</small></span></span><b>' + value + '</b></button>';
   }).join('');
   const months = Array.from(new Set(state.records.map(record => record.date.slice(0, 7)))).sort().reverse();
   const monthFilter = '<select id="record-month" name="record-month" aria-label="筛选月份" onchange="recordMonth=this.value;render()"><option value="">全部月份</option>' + months.map(month => '<option value="' + month + '"' + (recordMonth === month ? ' selected' : '') + '>' + month.slice(0, 4) + '年' + Number(month.slice(5)) + '月</option>').join('') + '</select>';
-  return '<div class="titleline"><div><div class="eyedate">上课与缴费</div><h1>记录</h1></div></div>' + Sched.statsHtml(state) + '<div class="filters"><select id="record-student" name="record-student" aria-label="筛选学生" onchange="recordStudent=this.value;render()"><option value="">全部学生</option>' + state.students.map(student => '<option value="' + student.id + '" ' + (recordStudent === student.id ? 'selected' : '') + '>' + esc(student.name) + '</option>').join('') + '</select>' + monthFilter + '</div>' + (body || '<div class="empty"><span class="empty-mark">' + icon('records') + '</span><b>没有符合条件的记录</b><p>还没有上课或缴费。</p><button type="button" class="btn-solid" onclick="openGuide()">查看说明</button></div>');
+  return '<div class="titleline"><div><div class="eyedate">上课、缴费与结算</div><h1>记录</h1></div></div>' + Sched.statsHtml(state) + '<div class="filters"><select id="record-student" name="record-student" aria-label="筛选学生或机构" onchange="recordStudent=this.value;render()"><option value="">全部学生/机构</option>' + state.students.map(student => '<option value="' + student.id + '" ' + (recordStudent === student.id ? 'selected' : '') + '>' + esc(student.name) + (Engine.isAgency(student) ? '（机构）' : '') + '</option>').join('') + '</select>' + monthFilter + '</div>' + (body || '<div class="empty"><span class="empty-mark">' + icon('records') + '</span><b>没有符合条件的记录</b><p>还没有上课或缴费。</p><button type="button" class="btn-solid" onclick="openGuide()">查看说明</button></div>');
 }
 function render() {
   const state = Store.get();
@@ -205,7 +236,7 @@ function noticeCount(state) {
   let count = 0;
   if (Engine.unmarked(state, today(), 45).length) count += 1;
   if (Engine.makeupQueue(state).length) count += 1;
-  if (state.students.some(student => !student.archived && Store.balance(state, student.id) <= state.settings.threshold)) count += 1;
+  if (state.students.some(student => !student.archived && !Engine.isAgency(student) && Store.balance(state, student.id) <= state.settings.threshold)) count += 1;
   if (backupReminderDue(state)) count += 1;
   return count;
 }

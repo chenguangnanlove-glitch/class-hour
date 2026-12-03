@@ -69,16 +69,23 @@
     const key = remember(item);
     const meta = statusOf(item, state);
     const minutes = state.settings.minutesPerUnit;
+    const agency = item.billing === 'postpaid';
     const note = item.note || item.lessonNote || '';
-    const charged = item.charged != null && Number(item.charged) !== Number(item.units) ? '<span class="meta-keep">已扣 ' + money(item.charged) + ' 课时</span>' : '';
+    const charged = item.charged != null && Number(item.charged) !== Number(item.units) ? '<span class="meta-keep">' + (agency ? '已记 ' : '已扣 ') + money(item.charged) + ' 课时</span>' : '';
     const conflict = item.conflict ? '<p class="lesson-warn">' + icon('alert') + '时间重叠</p>' : '';
     let actions = '';
     if (item.status === 'planned') {
-      actions = '<button type="button" class="btn-solid" data-act="taught" data-key="' + key + '">已上</button>' +
-        '<button type="button" class="btn-ghost" data-act="leave" data-key="' + key + '">请假</button>' +
-        '<button type="button" class="btn-ghost icon-btn" data-act="more" data-key="' + key + '" aria-label="更多操作，' + esc(item.studentName) + ' ' + item.time + '">' + icon('more') + '</button>';
+      if (agency) {
+        actions = '<button type="button" class="btn-solid" data-act="taught" data-key="' + key + '">记 ' + money(item.units) + ' 节</button>' +
+          '<button type="button" class="btn-ghost" data-act="open-units" data-key="' + key + '">改节数</button>' +
+          '<button type="button" class="btn-ghost icon-btn" data-act="more" data-key="' + key + '" aria-label="更多操作，' + esc(item.studentName) + '">' + icon('more') + '</button>';
+      } else {
+        actions = '<button type="button" class="btn-solid" data-act="taught" data-key="' + key + '">已上</button>' +
+          '<button type="button" class="btn-ghost" data-act="leave" data-key="' + key + '">请假</button>' +
+          '<button type="button" class="btn-ghost icon-btn" data-act="more" data-key="' + key + '" aria-label="更多操作，' + esc(item.studentName) + ' ' + item.time + '">' + icon('more') + '</button>';
+      }
     } else if (item.status === 'taught') {
-      actions = '<button type="button" class="btn-ghost" data-act="clear" data-key="' + key + '">撤销登记</button><button type="button" class="btn-ghost" data-act="open-student" data-sid="' + item.sid + '">学生</button>';
+      actions = '<button type="button" class="btn-ghost" data-act="clear" data-key="' + key + '">撤销登记</button><button type="button" class="btn-ghost" data-act="open-student" data-sid="' + item.sid + '">' + (agency ? '机构' : '学生') + '</button>';
     } else if (item.status === 'leave_advance' || item.status === 'leave_same_day') {
       actions = (item.makeupNeeded && !item.fulfilledBy ? '<button type="button" class="btn-solid" data-act="open-makeup" data-key="' + key + '">安排补课</button>' : '') +
         '<button type="button" class="btn-ghost" data-act="clear" data-key="' + key + '">撤销请假</button>';
@@ -87,7 +94,13 @@
     } else {
       actions = '<button type="button" class="btn-ghost" data-act="clear" data-key="' + key + '">恢复这节课</button>';
     }
-    return '<article class="lesson ' + meta.tone + '"><div class="lesson-when"><b>' + item.time + '</b><small>至 ' + endText(item, minutes) + '</small></div><div class="lesson-who">' + avatar(item.studentName) + '<div class="who-copy"><div class="lesson-title"><strong>' + esc(item.studentName) + '</strong><span class="pill ' + meta.tone + '">' + icon(statusIcon(meta)) + '<span>' + esc(meta.label) + '</span></span></div><p class="lesson-meta"><span class="meta-subject">' + esc(item.subject || '未填科目') + '</span><span class="meta-keep">剩余 ' + money(item.balance) + '</span><span class="meta-keep">本节 ' + money(item.units) + ' 课时</span>' + charged + '</p>' + (note ? '<p class="lesson-note">' + esc(note) + '</p>' : '') + conflict + '</div></div><div class="lesson-actions">' + actions + '</div></article>';
+    const whenHtml = item.time
+      ? '<b>' + item.time + '</b><small>至 ' + endText(item, minutes) + '</small>'
+      : '<b>' + (agency ? '机构' : '不限') + '</b><small>按节次</small>';
+    const balanceMeta = agency
+      ? '<span class="meta-keep">待结 ' + money(item.pending ? item.pending.units : 0) + ' 节</span><span class="meta-keep">本次 ' + money(item.units) + ' 节</span>'
+      : '<span class="meta-keep">剩余 ' + money(item.balance) + '</span><span class="meta-keep">本节 ' + money(item.units) + ' 课时</span>';
+    return '<article class="lesson ' + meta.tone + '"><div class="lesson-when">' + whenHtml + '</div><div class="lesson-who">' + avatar(item.studentName) + '<div class="who-copy"><div class="lesson-title"><strong>' + esc(item.studentName) + '</strong><span class="pill ' + meta.tone + '">' + icon(statusIcon(meta)) + '<span>' + esc(meta.label) + '</span></span></div><p class="lesson-meta"><span class="meta-subject">' + esc(item.subject || (agency ? '机构课' : '未填科目')) + '</span>' + balanceMeta + charged + '</p>' + (note ? '<p class="lesson-note">' + esc(note) + '</p>' : '') + conflict + '</div></div><div class="lesson-actions">' + actions + '</div></article>';
   }
 
   function metrics(state, date) {
@@ -109,7 +122,7 @@
     return '<button type="button" class="alert backup-alert" data-act="backup">' + icon('backup') + '<span><b>' + (never ? '还没有备份' : '该备份了') + '</b><small>' + (never ? '学生已经在这台设备里，请先导出 JSON' : '距离上次备份已超过 30 天') + '</small></span>' + icon('arrow') + '</button>';
   }
   function lowBanner(state) {
-    const low = state.students.filter(student => !student.archived && Store.balance(state, student.id) <= state.settings.threshold);
+    const low = state.students.filter(student => !student.archived && !Engine.isAgency(student) && Store.balance(state, student.id) <= state.settings.threshold);
     if (!low.length) return '';
     return '<button type="button" class="alert" data-act="show-low">' + icon('bell') + '<span><b>' + low.length + ' 位学生课时不足</b><small>' + esc(low.slice(0, 2).map(student => student.name).join('、')) + '</small></span>' + icon('arrow') + '</button>';
   }
@@ -147,12 +160,16 @@
     }
     const range = currentRange(state);
     const stat = Engine.stats(state, range.from, range.to);
+    const ag = Engine.agencySummary(state);
     const blank = !stat.planned && !stat.taught && !stat.leaveCount && !stat.income && !stat.lessonCount;
     const numbers = blank
       ? '<p class="daynote">这段没有课时或实收。</p>'
       : '<div class="statgrid"><article><span>' + icon('repeat') + '计划</span><strong>' + money(stat.planned) + '<small>课时</small></strong></article><article><span>' + icon('taught') + '已上</span><strong>' + money(stat.taught) + '<small>课时</small></strong></article><article><span>' + icon('leave') + '请假</span><strong>' + stat.leaveCount + '<small>次</small></strong></article><article><span>' + icon('wallet') + '实收</span><strong>' + money(stat.income) + '<small>元</small></strong></article></div>';
-    const chart = !blank && statRange === 'month' ? '<div class="trendcard"><p>上课 ' + stat.lessonCount + ' 次 · 活跃学生 ' + stat.active + ' 人</p><div class="bars">' + bars(stat) + '</div><small><span>' + Number(range.from.slice(8)) + ' 日</span><span>' + Number(range.to.slice(8)) + ' 日</span></small></div>' : (!blank ? '<p class="stat-foot">上课 ' + stat.lessonCount + ' 次 · 活跃学生 ' + stat.active + ' 人</p>' : '');
-    return '<section class="statboard"><div class="sectionline"><h2>课时与实收</h2><span>' + esc(range.label) + '</span></div><div class="chips" role="tablist" aria-label="统计范围">' + chips + '</div>' + extra + numbers + chart + '</section>';
+    const agencyBar = ag.count > 0
+      ? '<div class="statgrid-agency"><span>' + icon('wallet') + '机构当前待结</span><strong>¥' + money(ag.amount) + '<small>共 ' + money(ag.units) + ' 节未结</small></strong></div>'
+      : '';
+    const chart = !blank && statRange === 'month' ? '<div class="trendcard"><p>上课 ' + stat.lessonCount + ' 次 · 活跃账户 ' + stat.active + ' 个</p><div class="bars">' + bars(stat) + '</div><small><span>' + Number(range.from.slice(8)) + ' 日</span><span>' + Number(range.to.slice(8)) + ' 日</span></small></div>' : (!blank ? '<p class="stat-foot">上课 ' + stat.lessonCount + ' 次 · 活跃账户 ' + stat.active + ' 个</p>' : '');
+    return '<section class="statboard"><div class="sectionline"><h2>课时与实收</h2><span>' + esc(range.label) + '</span></div><div class="chips" role="tablist" aria-label="统计范围">' + chips + '</div>' + extra + numbers + agencyBar + chart + '</section>';
   }
   function bars(stat) {
     const dates = Engine.daysInRange(stat.from, stat.to);
@@ -250,16 +267,17 @@
     return cards + '<button type="button" class="btn-solid block" data-act="open-period">添加时段</button>';
   }
   function slotList(state) {
-    const slots = state.schedules.slice().sort((a, b) => a.weekday - b.weekday || a.time.localeCompare(b.time));
+    const slots = state.schedules.slice().sort((a, b) => a.weekday - b.weekday || (a.time || '99:99').localeCompare(b.time || '99:99'));
     if (!slots.length) {
-      return '<section id="slots"><div class="sectionline"><h2>每周固定课</h2></div><div class="empty"><span class="empty-mark">' + icon('repeat') + '</span><b>还没有固定时间</b><p>设一次星期和时间。</p><button type="button" class="btn-solid" data-act="open-slot">添加固定课</button></div></section>';
+      return '<section id="slots"><div class="sectionline"><h2>每周固定课</h2></div><div class="empty"><span class="empty-mark">' + icon('repeat') + '</span><b>还没有固定时间</b><p>设一次星期和课时（机构课可不填时间）。</p><button type="button" class="btn-solid" data-act="open-slot">添加固定课</button></div></section>';
     }
     const rows = slots.map(slot => {
       const student = state.students.find(item => item.id === slot.sid);
       const period = state.periods.find(item => item.id === slot.periodId);
       const began = slot.startDate ? ('从 ' + Number(slot.startDate.slice(5, 7)) + '月' + Number(slot.startDate.slice(8)) + '日开始') : '';
-    const detail = [student ? student.subject : '', money(slot.units) + ' 课时', slot.active ? '' : '已停用', period ? '只在' + period.name : '', began].filter(Boolean).join(' · ');
-      return '<button type="button" class="pref-row" data-act="open-slot" data-id="' + slot.id + '"><span class="pref-icon">' + icon('repeat') + '</span><span class="pref-copy"><b>' + esc(student ? student.name : '未知学生') + ' · ' + Engine.weekdayName(slot.weekday) + ' ' + slot.time + '</b><small>' + esc(detail) + '</small></span>' + icon('arrow') + '</button>';
+      const detail = [student ? student.subject : '', money(slot.units) + ' 课时', slot.active ? '' : '已停用', period ? '只在' + period.name : '', began].filter(Boolean).join(' · ');
+      const whenLabel = Engine.weekdayName(slot.weekday) + (slot.time ? ' ' + slot.time : ' · 不限时段');
+      return '<button type="button" class="pref-row" data-act="open-slot" data-id="' + slot.id + '"><span class="pref-icon">' + icon('repeat') + '</span><span class="pref-copy"><b>' + esc(student ? student.name : '未知学生') + ' · ' + whenLabel + '</b><small>' + esc(detail) + '</small></span>' + icon('arrow') + '</button>';
     }).join('');
     return '<section id="slots" class="slot-panel"><div class="sectionline"><h2>每周固定课</h2><span>' + slots.length + ' 条</span></div>' + rows + '</section>';
   }
@@ -272,11 +290,11 @@
     return '<div class="titleline"><div><div class="eyedate">周课表为主</div><h1>课表</h1></div></div>' + switcher + (calMode === 'period' ? '' : tools()) + body;
   }
 
-  function unitBox(value) {
+  function unitBox(value, agency) {
     const text = String(value);
-    const presets = ['0.5', '1', '1.5', '2'];
+    const presets = agency ? ['1', '2', '3', '4', '6'] : ['0.5', '1', '1.5', '2'];
     const custom = !presets.includes(text);
-    return '<div class="kf-field"><span>课时</span><div class="kf-chips" role="group">' + presets.concat('custom').map(item => '<button type="button" data-unit="' + item + '" aria-pressed="' + ((item === text) || (item === 'custom' && custom)) + '">' + (item === 'custom' ? '自定义' : item) + '</button>').join('') + '</div><div data-custom ' + (custom ? '' : 'hidden') + '><input name="units" inputmode="decimal" type="number" min="0.01" max="24" step="0.01" value="' + esc(text) + '" aria-label="自定义课时"></div></div>';
+    return '<div class="kf-field" data-unit-wrap><span>' + (agency ? '节数' : '课时') + '</span><div class="kf-chips" role="group">' + presets.concat('custom').map(item => '<button type="button" data-unit="' + item + '" aria-pressed="' + ((item === text) || (item === 'custom' && custom)) + '">' + (item === 'custom' ? '自定义' : item) + '</button>').join('') + '</div><div data-custom ' + (custom ? '' : 'hidden') + '><input name="units" inputmode="decimal" type="number" min="0.01" max="24" step="0.01" value="' + esc(text) + '" aria-label="自定义课时"></div></div>';
   }
   function bindUnits(form) {
     const box = form.querySelector('[data-custom]');
@@ -294,7 +312,7 @@
   function studentOptions(state, selected) {
     const students = state.students.filter(student => !student.archived || student.id === selected);
     if (!students.length) return '';
-    return '<label class="kf-field"><span>学生</span><select name="sid" required>' + students.map(student => '<option value="' + student.id + '"' + (student.id === selected ? ' selected' : '') + '>' + esc(student.name) + (student.archived ? '（已归档）' : '') + '</option>').join('') + '</select></label>';
+    return '<label class="kf-field"><span>学生 / 机构</span><select name="sid" required>' + students.map(student => '<option value="' + student.id + '"' + (student.id === selected ? ' selected' : '') + '>' + esc(student.name) + (Engine.isAgency(student) ? '（机构）' : '') + (student.archived ? '（已归档）' : '') + '</option>').join('') + '</select></label>';
   }
   function needStudent(state) {
     if (activeStudents(state).length) return false;
@@ -302,23 +320,51 @@
     return true;
   }
 
+  function syncScheduleAgencyUI(form, state, isNew) {
+    const sid = form.elements.sid && form.elements.sid.value;
+    const student = state.students.find(s => s.id === sid);
+    const agency = Engine.isAgency(student);
+    const timeInput = form.elements.time;
+    const timeLabel = form.querySelector('[data-time-label]');
+    if (timeInput) {
+      timeInput.required = !agency;
+      if (isNew && agency && timeInput.value === '16:00') timeInput.value = '';
+      if (isNew && !agency && !timeInput.value) timeInput.value = '16:00';
+    }
+    if (timeLabel) {
+      timeLabel.textContent = agency ? '开始时间（选填，留空则只按节次排课）' : '开始时间';
+    }
+    const wrap = form.querySelector('[data-unit-wrap]');
+    if (wrap) {
+      const curVal = isNew && agency && form.elements.units.value === '1' ? 4 : (Number(form.elements.units.value) || (agency ? 4 : 1));
+      wrap.outerHTML = unitBox(curVal, agency);
+      bindUnits(form);
+    }
+  }
+
   function openSlot(id, sid) {
     const state = Store.get();
     if (!id && needStudent(state)) return;
     const slot = id ? state.schedules.find(item => item.id === id) : null;
     if (id && !slot) { toast('这条固定课已变更，请重新打开。'); return; }
-    const current = slot || { sid: sid || (activeStudents(state)[0] || {}).id || '', weekday: Engine.weekday(today()), time: '16:00', units: 1, startDate: today(), endDate: '', periodId: '', active: true, note: '' };
+    const defaultSid = sid || (activeStudents(state)[0] || {}).id || '';
+    const defaultAgency = Engine.isAgency(state.students.find(s => s.id === defaultSid));
+    const current = slot || { sid: defaultSid, weekday: Engine.weekday(today()), time: defaultAgency ? '' : '16:00', units: defaultAgency ? 4 : 1, startDate: today(), endDate: '', periodId: '', active: true, note: '' };
+    const curAgency = Engine.isAgency(state.students.find(s => s.id === current.sid));
     const periods = state.periods.map(period => '<option value="' + period.id + '"' + (period.id === current.periodId ? ' selected' : '') + '>只在「' + esc(period.name) + '」内上课</option>').join('');
-    sheet(slot ? '编辑固定课' : '每周固定课', '<form class="sched-sheet" id="slot-form"><p class="sheet-lead">设一次。改期和请假只动单独那一节。</p>' +
+    sheet(slot ? '编辑固定课' : '每周固定课', '<form class="sched-sheet" id="slot-form"><p class="sheet-lead">设一次即可。机构课可不填时间，只排机构名、星期和默认节数。</p>' +
       studentOptions(state, current.sid) +
       '<label class="kf-field"><span>星期</span><select name="weekday">' + [1, 2, 3, 4, 5, 6, 7].map(day => '<option value="' + day + '"' + (day === current.weekday ? ' selected' : '') + '>' + Engine.weekdayName(day) + '</option>').join('') + '</select></label>' +
-      '<label class="kf-field"><span>开始时间</span><input name="time" type="time" required step="300" value="' + current.time + '"></label>' +
-      unitBox(current.units) +
+      '<label class="kf-field"><span data-time-label>' + (curAgency ? '开始时间（选填，留空则只按节次排课）' : '开始时间') + '</span><input name="time" type="time" ' + (curAgency ? '' : 'required ') + 'step="300" value="' + esc(current.time) + '"></label>' +
+      unitBox(current.units, curAgency) +
       '<details><summary>起止日期和所属时段（可选）</summary><label class="kf-field"><span>从哪天开始</span><input name="startDate" type="date" value="' + esc(current.startDate) + '"></label><p class="kf-info">这一天之前不会自动排课，避免把过去几周都变成待登记。留空则不限制，近 45 天里没点过的都会列出来。</p><label class="kf-field"><span>到哪天结束</span><input name="endDate" type="date" value="' + esc(current.endDate) + '"></label><label class="kf-field"><span>什么时候出现</span><select name="periodId"><option value="">平时出现；遇到「暂停固定课」的时段会停</option>' + periods + '</select></label><label class="checkline"><input name="active" type="checkbox"' + (current.active ? ' checked' : '') + '> 启用这条固定课</label></details>' +
       '<p class="kf-error" role="alert" hidden></p><button class="btn-solid" type="submit">保存固定课</button>' +
       (slot ? '<button type="button" class="btn-danger" id="slot-delete">删除这条固定课</button>' : '') + '</form>');
     const form = document.getElementById('slot-form');
     bindUnits(form);
+    if (form.elements.sid) {
+      form.elements.sid.addEventListener('change', () => syncScheduleAgencyUI(form, Store.get(), !slot));
+    }
     const snapshot = slot ? JSON.parse(JSON.stringify(slot)) : null;
     form.onsubmit = event => {
       event.preventDefault();
@@ -332,14 +378,18 @@
     }).then(() => { render(); toast('已删除固定课'); }), true);
   }
   function overlapsSlot(state, next, ignoreId) {
+    if (!next.time) return null;
     const start = Engine.timeToMinutes(next.time);
     const length = next.units * state.settings.minutesPerUnit;
-    return state.schedules.find(slot => slot.id !== ignoreId && slot.active && next.active && slot.sid === next.sid && slot.weekday === next.weekday &&
+    return state.schedules.find(slot => slot.id !== ignoreId && slot.active && next.active && slot.time && slot.sid === next.sid && slot.weekday === next.weekday &&
       Engine.timeToMinutes(slot.time) < start + length && start < Engine.timeToMinutes(slot.time) + slot.units * state.settings.minutesPerUnit);
   }
   function saveSlot(data, snapshot, force) {
-    const time = String(data.get('time') || '').slice(0, 5);
-    if (!Engine.validTime(time)) throw new Error('请填写开始时间。');
+    const sid = String(data.get('sid') || '');
+    const student = Store.get().students.find(item => item.id === sid);
+    const agency = Engine.isAgency(student);
+    const time = String(data.get('time') || '').trim().slice(0, 5);
+    if (time ? !Engine.validTime(time) : !agency) throw new Error('请填写开始时间。');
     const next = {
       id: snapshot ? snapshot.id : Engine.uid(),
       sid: String(data.get('sid') || ''),
@@ -372,22 +422,29 @@
   function openOnce(date) {
     const state = Store.get();
     if (needStudent(state)) return;
+    const first = activeStudents(state)[0];
+    const firstAgency = Engine.isAgency(first);
     sheet('单次课', '<form class="sched-sheet" id="once-form"><p class="sheet-lead">只加这一天，不改每周固定课。</p>' + studentOptions(state, '') +
       '<label class="kf-field"><span>日期</span><input name="date" type="date" required value="' + esc(date || focusDate || today()) + '"></label>' +
-      '<label class="kf-field"><span>时间</span><input name="time" type="time" required step="300" value="16:00"></label>' + unitBox(1) +
+      '<label class="kf-field"><span data-time-label>' + (firstAgency ? '开始时间（选填，留空则只按节次排课）' : '开始时间') + '</span><input name="time" type="time" ' + (firstAgency ? '' : 'required ') + 'step="300" value="' + (firstAgency ? '' : '16:00') + '"></label>' + unitBox(firstAgency ? 4 : 1, firstAgency) +
       '<p class="kf-error" role="alert" hidden></p><button class="btn-solid" type="submit">添加这一节</button></form>');
     const form = document.getElementById('once-form');
     bindUnits(form);
+    if (form.elements.sid) {
+      form.elements.sid.addEventListener('change', () => syncScheduleAgencyUI(form, Store.get(), true));
+    }
     form.onsubmit = event => {
       event.preventDefault();
       run(async () => {
         const data = new FormData(form);
-        const when = String(data.get('date') || '');
-        const time = String(data.get('time') || '').slice(0, 5);
-        const units = Engine.round2(Number(data.get('units')));
-        if (!Engine.parseDate(when) || !Engine.validTime(time) || !(units > 0)) throw new Error('请把日期、时间和课时填完整。');
         const sid = String(data.get('sid'));
-        warnConflict(stateNow(), sid, when, time, units, null);
+        const agency = Engine.isAgency(Store.get().students.find(s => s.id === sid));
+        const when = String(data.get('date') || '');
+        const time = String(data.get('time') || '').trim().slice(0, 5);
+        const units = Engine.round2(Number(data.get('units')));
+        const timeOk = time ? Engine.validTime(time) : agency;
+        if (!Engine.parseDate(when) || !timeOk || !(units > 0)) throw new Error('请把日期、时间和课时填完整。');
+        if (time) warnConflict(stateNow(), sid, when, time, units, null);
         await Store.change(draft => {
           draft.occurrences.push(extra({ id: Engine.uid(), sid, date: when, time, units, note: '单次课' }));
         });
@@ -406,11 +463,12 @@
   }
   function stateNow() { return Store.get(); }
   function warnConflict(state, sid, date, time, units, ignoreKey) {
+    if (!time) return null;
     const minutes = state.settings.minutesPerUnit;
     const start = Engine.timeToMinutes(time);
     const hit = Engine.generateDay(state, date).find(item => {
       if (ignoreKey && Engine.itemKey(item) === ignoreKey) return false;
-      if (item.status !== 'planned' && item.status !== 'taught') return false;
+      if (!item.time || (item.status !== 'planned' && item.status !== 'taught')) return false;
       const other = Engine.timeToMinutes(item.time);
       return other < start + units * minutes && start < other + item.units * minutes;
     });
@@ -419,7 +477,8 @@
 
   function openReschedule(item) {
     const key = remember(item);
-    sheet('改期', '<form class="sched-sheet" id="move-form"><p>只改 <b>' + esc(item.studentName) + '</b> 这一节。下周的固定时间不变。</p><label class="kf-field"><span>改到哪一天</span><input name="date" type="date" required value="' + item.date + '"></label><label class="kf-field"><span>时间</span><input name="time" type="time" required step="300" value="' + item.time + '"></label><p class="lesson-warn" id="move-warn" hidden>' + icon('alert') + '<span></span></p><button class="btn-solid" type="submit">保存改期</button></form>');
+    const agency = item.billing === 'postpaid';
+    sheet('改期', '<form class="sched-sheet" id="move-form"><p>只改 <b>' + esc(item.studentName) + '</b> 这一节。下周的固定时间不变。</p><label class="kf-field"><span>改到哪一天</span><input name="date" type="date" required value="' + item.date + '"></label><label class="kf-field"><span>' + (agency ? '时间（选填）' : '时间') + '</span><input name="time" type="time" ' + (agency ? '' : 'required ') + 'step="300" value="' + esc(item.time) + '"></label><p class="lesson-warn" id="move-warn" hidden>' + icon('alert') + '<span></span></p><button class="btn-solid" type="submit">保存改期</button></form>');
     const form = document.getElementById('move-form');
     const warn = document.getElementById('move-warn');
     const paint = () => {
@@ -444,7 +503,8 @@
     };
   }
   function openUnits(item) {
-    sheet('只改这一节', '<form class="sched-sheet" id="unit-form"><p>' + esc(item.studentName) + ' ' + item.date + ' ' + item.time + '。其他星期的课时不变。</p>' + unitBox(item.units) + '<button class="btn-solid" type="submit">保存本节课时</button></form>');
+    const agency = item.billing === 'postpaid';
+    sheet(agency ? '临时改本次节数' : '只改这一节', '<form class="sched-sheet" id="unit-form"><p>' + esc(item.studentName) + ' ' + item.date + (item.time ? ' ' + item.time : '') + '。不影响以后每周的固定排课。</p>' + unitBox(item.units, agency) + '<button class="btn-solid" type="submit">保存本次节数</button></form>');
     const form = document.getElementById('unit-form');
     bindUnits(form);
     form.onsubmit = event => {
@@ -646,27 +706,31 @@
 
   function profileHtml(sid) {
     const state = Store.get();
-    const slots = state.schedules.filter(slot => slot.sid === sid).sort((a, b) => a.weekday - b.weekday || a.time.localeCompare(b.time));
-    const rows = slots.map(slot => '<button type="button" class="pref-row" data-act="open-slot" data-id="' + slot.id + '" data-sid="' + sid + '"><span class="pref-icon">' + icon('repeat') + '</span><span class="pref-copy"><b>' + Engine.weekdayName(slot.weekday) + ' ' + slot.time + ' · ' + money(slot.units) + ' 课时</b><small>' + (slot.active ? '每周自动出现' : '已停用') + '</small></span></button>').join('');
-    return '<section class="profile-slots"><h4>每周固定课</h4>' + (rows || '<p class="kf-info">还没有固定时间。</p>') + '<button type="button" class="btn-solid" data-act="open-slot" data-sid="' + sid + '">添加固定课</button></section>';
+    const slots = state.schedules.filter(slot => slot.sid === sid).sort((a, b) => a.weekday - b.weekday || (a.time || '99:99').localeCompare(b.time || '99:99'));
+    const rows = slots.map(slot => '<button type="button" class="pref-row" data-act="open-slot" data-id="' + slot.id + '" data-sid="' + sid + '"><span class="pref-icon">' + icon('repeat') + '</span><span class="pref-copy"><b>' + Engine.weekdayName(slot.weekday) + (slot.time ? ' ' + slot.time : '') + ' · ' + money(slot.units) + ' 课时</b><small>' + (slot.active ? '每周自动出现' : '已停用') + '</small></span></button>').join('');
+    return '<section class="profile-slots"><h4>每周固定课</h4>' + (rows || '<p class="kf-info">还没有固定排课。</p>') + '<button type="button" class="btn-solid" data-act="open-slot" data-sid="' + sid + '">添加固定课</button></section>';
   }
 
   async function commitTeach(item, linkId, confirmedDebt) {
     if (item.date > today()) throw new Error('还没到这一天，不能记已上。可以先请假或改期。');
-    const seen = Store.balance(Store.get(), item.sid);
-    if (!linkId && item.units > seen && !confirmedDebt) {
+    const agency = item.billing === 'postpaid';
+    const seen = agency ? 0 : Store.balance(Store.get(), item.sid);
+    if (!agency && !linkId && item.units > seen && !confirmedDebt) {
       confirmSheet('课时不够', '剩余 ' + money(seen) + ' 课时，记上之后会欠 ' + money(Engine.round2(item.units - seen)) + ' 课时。', '仍然记已上', () => commitTeach(item, '', true));
       return;
     }
     let undo;
     await Store.change(draft => {
-      const balance = Engine.balance(draft, item.sid);
-      if (!linkId && item.units > balance && balance !== seen) throw new Error('余额已变化，请重新确认。');
+      if (!agency && !linkId) {
+        const balance = Engine.balance(draft, item.sid);
+        if (item.units > balance && balance !== seen) throw new Error('余额已变化，请重新确认。');
+      }
       undo = Engine.markTaught(draft, item, { occurrenceId: Engine.uid(), recordId: Engine.uid(), linkRecordId: linkId || '', note: '' }).undo;
     });
     closeSheet();
     render();
-    toast(linkId ? '已关联到今天已有的消课' : '已上 ' + money(item.units) + ' 课时', '撤销', () => run(() => Store.change(draft => Engine.revert(draft, undo)).then(() => { render(); toast('已撤销'); })));
+    const label = linkId ? '已关联到今天已有的记录' : (agency ? '已记 ' : '已上 ') + money(item.units) + ' 课时';
+    toast(label, '撤销', () => run(() => Store.change(draft => Engine.revert(draft, undo)).then(() => { render(); toast('已撤销'); })));
   }
   function teach(item) {
     if (item.date > today()) throw new Error('还没到这一天，不能记已上。可以先请假或改期。');
@@ -721,7 +785,7 @@
     const lines = [longDate(date)];
     Engine.generateDay(state, date).forEach(item => {
       const meta = statusOf(item, state);
-      lines.push(item.time + ' ' + item.studentName + ' ' + money(item.units) + '课时 ' + meta.label);
+      lines.push((item.time ? item.time + ' ' : '[不限时] ') + item.studentName + ' ' + money(item.units) + '课时 ' + meta.label);
     });
     if (lines.length === 1) lines.push('没有安排');
     const text = lines.join('\n');
@@ -748,7 +812,7 @@
     }
     const queue = Engine.makeupQueue(state);
     if (queue.length) blocks.push('<section class="inbox-block"><h2>待补 · ' + queue.length + '</h2>' + queue.map(queueRow).join('') + '</section>');
-    const low = state.students.filter(student => !student.archived && Store.balance(state, student.id) <= state.settings.threshold);
+    const low = state.students.filter(student => !student.archived && !Engine.isAgency(student) && Store.balance(state, student.id) <= state.settings.threshold);
     if (low.length) {
       blocks.push('<button type="button" class="notice-row" data-act="show-low"><span class="notice-mark warn">' + icon('bell') + '</span><span><b>' + low.length + ' 位学生课时不足</b><small>' + esc(low.slice(0, 3).map(student => student.name).join('、')) + '</small></span>' + icon('arrow') + '</button>');
     }

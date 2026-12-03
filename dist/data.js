@@ -86,6 +86,7 @@
     change,
     restore,
     validate: state => Engine.validate(state),
-    balance: (state, sid) => Engine.balance(state, sid)
+    balance: (state, sid) => Engine.balance(state, sid),
+    pending: (state, sid) => Engine.pending(state, sid)
   });
 })();
